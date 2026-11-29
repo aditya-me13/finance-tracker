@@ -19,7 +19,7 @@ function doSignIn(){
   const pass=document.getElementById('auth-pass').value;
   if(!email||!pass){showAuthErr('Enter email and password');return;}
   document.getElementById('auth-err').style.display='none';
-  _signedInThisLoad=true;authReady.then(()=>auth.signInWithEmailAndPassword(email,pass)).catch(e=>{_signedInThisLoad=false;showAuthErr(authMsg(e));});
+  _signedInThisLoad=true;withPersistence().then(()=>auth.signInWithEmailAndPassword(email,pass)).catch(e=>{_signedInThisLoad=false;showAuthErr(authMsg(e));});
 }
 function doSignUp(){
   const email=document.getElementById('auth-email').value.trim();
@@ -27,23 +27,77 @@ function doSignUp(){
   if(!email||!pass){showAuthErr('Enter email and password');return;}
   if(pass.length<6){showAuthErr('Password must be at least 6 characters');return;}
   document.getElementById('auth-err').style.display='none';
-  _signedInThisLoad=true;authReady.then(()=>auth.createUserWithEmailAndPassword(email,pass)).catch(e=>{_signedInThisLoad=false;showAuthErr(authMsg(e));});
+  _signedInThisLoad=true;withPersistence().then(()=>auth.createUserWithEmailAndPassword(email,pass)).catch(e=>{_signedInThisLoad=false;showAuthErr(authMsg(e));});
 }
-/* No auto-login: auth lives in memory only, so every reload asks for credentials */
-const authReady=auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(()=>{});
+/* ── Sessions ─────────────────────────────────────────────────────────────
+   "Keep me signed in" keeps Firebase's sign-in token on this device (never the password) so the app
+   opens straight into your data, also offline, but only for a while: the password is asked again
+   SESSION_DAYS after it was last typed, and after every app update (APP_VERSION changes).
+   Unticked, the session lives in memory only and every launch asks.
+   ft-session      {uid,email,at,ver,keep}  the current sign-in on this device
+   ft-last-account {email}                  shown as "Continue as …" until "Sign in to a different account" */
+const APP_VERSION='25';   // bump together with CACHE_NAME in sw.js: a new version asks for the password once
+const SESSION_DAYS=15;
+const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
+const lsSet=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+let _keepSignedIn=true,_authNotice='';
+/* Why a stored session can't be used any more ('' = still valid) */
+function sessionProblem(user){
+  const s=lsGet(SESSION_KEY);
+  if(!s||!s.keep||s.uid!==user.uid)return'Enter your password to continue.';
+  if(s.ver!==APP_VERSION)return'The app was updated — enter your password to continue.';
+  if(Date.now()-(Number(s.at)||0)>SESSION_DAYS*864e5)return`For your security you're asked for your password every ${SESSION_DAYS} days.`;
+  return'';
+}
+function withPersistence(){
+  const box=document.getElementById('auth-remember');_keepSignedIn=!box||box.checked;
+  const P=firebase.auth.Auth.Persistence;
+  return auth.setPersistence(_keepSignedIn?P.LOCAL:P.NONE).catch(()=>{});
+}
+/* Sign-in screen: "Continue as <email>" for the last account, else the full form */
+function renderAuthGate(){
+  const last=lsGet(LAST_ACCT_KEY),cont=!!(last&&last.email);
+  const email=document.getElementById('auth-email');
+  if(cont)email.value=last.email;
+  email.readOnly=cont;
+  document.getElementById('auth-email-wrap').classList.toggle('readonly',cont);
+  document.getElementById('auth-title').textContent=cont?'Welcome back':'Sign in';
+  document.getElementById('auth-signup-btn').classList.toggle('hidden',cont);
+  document.getElementById('auth-switch-btn').classList.toggle('hidden',!cont);
+  const n=document.getElementById('auth-notice');n.textContent=_authNotice;n.classList.toggle('hidden',!_authNotice);
+  document.getElementById('auth-err').style.display='none';
+  const pass=document.getElementById('auth-pass');pass.value='';
+  setTimeout(()=>(cont?pass:email).focus(),50);
+}
+/* "Sign in to a different account": this device forgets the last account */
+function forgetAccount(){
+  lsSet(LAST_ACCT_KEY,null);lsSet(SESSION_KEY,null);_authNotice='';
+  document.getElementById('auth-email').value='';
+  renderAuthGate();
+}
 let _signedInThisLoad=false;
-async function doSignOut(){
+async function leaveSession(forget){
   try{
     if(_saveTimer&&currentUid&&_cloudReady){clearTimeout(_saveTimer);_saveTimer=null;await pushToCloud();}
   }catch(e){}
+  lsSet(SESSION_KEY,null);
+  if(forget)lsSet(LAST_ACCT_KEY,null);
   try{await auth.signOut();}catch(e){}
   location.reload();
 }
+const doSignOut=()=>leaveSession(false);     // next launch: "Continue as <email>"
+const doSwitchAccount=()=>leaveSession(true); // next launch: empty sign-in form
 auth.onAuthStateChanged(async user=>{
   if(user&&!_signedInThisLoad){
-    /* leftover session from earlier persistence mode: drop it */
-    try{await auth.signOut();}catch(e){}
-    return;
+    /* A stored session: use it only while it is still valid */
+    const why=sessionProblem(user);
+    if(why){_authNotice=why;lsSet(SESSION_KEY,null);try{await auth.signOut();}catch(e){}return;}
+  }
+  if(user&&_signedInThisLoad){
+    // Password just typed: start a new session window
+    lsSet(SESSION_KEY,{uid:user.uid,email:user.email||'',at:Date.now(),ver:APP_VERSION,keep:_keepSignedIn});
+    lsSet(LAST_ACCT_KEY,{email:user.email||''});
   }
   if(user){
     currentUid=user.uid;
@@ -57,6 +111,7 @@ auth.onAuthStateChanged(async user=>{
     shell.classList.remove('loading');
   }else{
     currentUid=null;
+    renderAuthGate();
     document.getElementById('auth-gate').classList.remove('hidden');
     document.querySelector('.shell').style.display='none';
   }

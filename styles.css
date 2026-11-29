@@ -493,3 +493,6 @@ button,a,label,.chip,.date-trigger,.txnrow{-webkit-tap-highlight-color:transpare
 canvas{max-width:100%}
 @media(max-width:600px){.stack-sm .alloc-pane+.alloc-pane{border-left:none;padding-left:4px;border-top:1px solid var(--border-soft);padding-top:14px}}
 @media(max-width:380px){.nav-tabs{min-width:0;max-width:100%}.nav-tab{min-width:0;padding:6px 2px;font-size:.74rem}.main{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}}
+/* Sign-in "Continue as": the remembered email is shown but locked */
+#auth-email-wrap.readonly{background:var(--surface-alt)}
+#auth-email-wrap.readonly .fi{color:var(--text-2)}

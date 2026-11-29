@@ -275,6 +275,7 @@ function toggleSplitPanel(){
   }else{
     document.getElementById('e-acc-row').classList.remove('hidden');
   }
+  updateMoreOptsSummary('expense');
 }
 function setSplitMode(mode){
   expSplitMode=mode;
@@ -283,6 +284,7 @@ function setSplitMode(mode){
   document.getElementById('e-split-fronted-note').classList.toggle('hidden',mode!=='fronted');
   document.getElementById('e-split-owed-note').classList.toggle('hidden',mode!=='owed');
   document.getElementById('e-acc-row').classList.toggle('hidden',mode==='owed');
+  updateMoreOptsSummary('expense');
 }
 function onExpAmtInput(){
   if(!document.getElementById('e-split-toggle').checked)return;
@@ -321,6 +323,7 @@ function submitExpense(){
   let myShare=amt;
   if(isSplit){
     myShare=Number(document.getElementById('e-my-share').value);
+    document.getElementById('e-more').open=true; // split fields live in "Additional options"
     if(!(myShare>0)){fieldError('e-my-share','Enter your share amount');return;}
     if(myShare>amt){fieldError('e-my-share','Your share cannot exceed the total bill amount');return;}
   }
@@ -389,6 +392,8 @@ function updateMoreOptsSummary(ctx){
   const p=ctx==='expense'?'e':'i';
   const el=document.getElementById(p+'-more-sum');if(!el)return;
   const parts=[];
+  if(ctx==='expense'&&document.getElementById('e-split-toggle')?.checked)
+    parts.push(expSplitMode==='owed'?'Split · someone else paid':'Split · I paid');
   const tags=selTagsFor(ctx);
   if(tags.length)parts.push(tags.length===1?'#'+tags[0]:`${tags.length} tags`);
   if(document.getElementById(p+'-recur-toggle')?.checked){
@@ -397,6 +402,6 @@ function updateMoreOptsSummary(ctx){
   }
   const sp=Number(document.getElementById(p+'-spread')?.value)||1;
   if(sp>1)parts.push(`Spread ${sp} months`);
-  el.textContent=parts.length?parts.join(' · '):'Tags · Repeat · Spread';
+  el.textContent=parts.length?parts.join(' · '):(ctx==='expense'?'Split · ':'')+'Tags · Repeat · Spread';
   el.classList.toggle('set',parts.length>0);
 }

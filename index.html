@@ -182,30 +182,30 @@
             <div class="ef-field"><label for="e-desc" class="slabel ef-l">Description (optional)</label>
               <div class="fw"><input id="e-desc" class="fi" type="text" placeholder="e.g. Lunch at cafe"/></div>
             </div>
-            <!-- Roommate Split -->
-            <div class="ef-field">
-              <label class="ef-check"><input type="checkbox" id="e-split-toggle" onchange="toggleSplitPanel()"/>Split with roommates</label>
-              <div id="e-split-panel" class="ef-panel hidden">
-                <div class="tg" style="margin-bottom:9px">
-                  <button type="button" class="tp active" id="e-split-fronted-btn" onclick="setSplitMode('fronted')">I paid the bill</button>
-                  <button type="button" class="tp" id="e-split-owed-btn" onclick="setSplitMode('owed')">Someone else paid</button>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:end">
-                  <div><label for="e-my-share" class="slabel ef-l">My Share (₹)</label>
-                    <div class="fw"><div class="fp">₹</div><input id="e-my-share" class="fi no-spin" oninput="this.dataset.touched='1'" type="number" min="0" step="0.01" placeholder="0.00"/></div>
-                  </div>
-                  <div><label for="e-split-people" class="slabel ef-l">÷ People</label>
-                    <div class="fw"><input id="e-split-people" class="fi no-spin" type="number" min="2" step="1" placeholder="4" style="text-align:center"/></div>
-                  </div>
-                </div>
-                <button type="button" class="ef-link" onclick="calcEqualShare()">Split equally →</button>
-                <p id="e-split-fronted-note" class="ef-hint">The full <b>Total Bill Amount</b> still leaves your account below — only "My Share" counts toward your category spend &amp; budgets.</p>
-                <p id="e-split-owed-note" class="ef-hint hidden">Enter the <b>Total Bill Amount</b> someone else paid above, and your <b>My Share</b> below. Nothing is deducted from any account — settle it later via "Settle Up".</p>
-              </div>
-            </div>
             <details class="more-opts" id="e-more">
-              <summary><span class="more-title"><svg class="more-chev" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>Additional options</span><span class="more-sum" id="e-more-sum">Tags · Repeat · Spread</span></summary>
+              <summary><span class="more-title"><svg class="more-chev" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>Additional options</span><span class="more-sum" id="e-more-sum">Split · Tags · Repeat · Spread</span></summary>
               <div class="more-body">
+                <!-- Roommate Split -->
+                <div class="ef-field">
+                  <label class="ef-check"><input type="checkbox" id="e-split-toggle" onchange="toggleSplitPanel()"/>Split with roommates</label>
+                  <div id="e-split-panel" class="ef-panel hidden">
+                    <div class="tg" style="margin-bottom:9px">
+                      <button type="button" class="tp active" id="e-split-fronted-btn" onclick="setSplitMode('fronted')">I paid the bill</button>
+                      <button type="button" class="tp" id="e-split-owed-btn" onclick="setSplitMode('owed')">Someone else paid</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:end">
+                      <div><label for="e-my-share" class="slabel ef-l">My Share (₹)</label>
+                        <div class="fw"><div class="fp">₹</div><input id="e-my-share" class="fi no-spin" oninput="this.dataset.touched='1'" type="number" min="0" step="0.01" placeholder="0.00"/></div>
+                      </div>
+                      <div><label for="e-split-people" class="slabel ef-l">÷ People</label>
+                        <div class="fw"><input id="e-split-people" class="fi no-spin" type="number" min="2" step="1" placeholder="4" style="text-align:center"/></div>
+                      </div>
+                    </div>
+                    <button type="button" class="ef-link" onclick="calcEqualShare()">Split equally →</button>
+                    <p id="e-split-fronted-note" class="ef-hint">The full <b>Total Bill Amount</b> still leaves your account below — only "My Share" counts toward your category spend &amp; budgets.</p>
+                    <p id="e-split-owed-note" class="ef-hint hidden">Enter the <b>Total Bill Amount</b> someone else paid above, and your <b>My Share</b> below. Nothing is deducted from any account — settle it later via "Settle Up".</p>
+                  </div>
+                </div>
                 <div class="ef-field">
                   <div class="slabel ef-l" id="lbl-9">Tags</div>
                   <div role="group" aria-labelledby="lbl-9" id="e-tag-chips" class="ef-chips" style="margin-bottom:6px"></div>

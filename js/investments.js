@@ -647,27 +647,45 @@ function fetchT(url,ms=10000){
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),ms);
   return fetch(url,{signal:ctl.signal}).catch(e=>{throw e&&e.name==='AbortError'?new Error('Request timed out'):e;}).finally(()=>clearTimeout(timer));
 }
-async function fetchMFNav(schemeCode,date=''){
-  if(!date){
-    const res=await fetchT(`https://api.mfapi.in/mf/${encodeURIComponent(schemeCode)}`);
+/* Share price lookups: a request already in flight for the same key is reused, and a good result is
+   kept for PRICE_CACHE_MS. Failures are not kept, so a retry really retries. */
+const PRICE_CACHE_MS=5*60*1000;
+const _priceCache=new Map(); // key -> {at, promise}
+function cachedLookup(key,fn){
+  const hit=_priceCache.get(key);
+  if(hit&&Date.now()-hit.at<PRICE_CACHE_MS)return hit.promise;
+  const promise=fn().catch(e=>{if(_priceCache.get(key)?.promise===promise)_priceCache.delete(key);throw e;});
+  _priceCache.set(key,{at:Date.now(),promise});
+  return promise;
+}
+/* One request returns a scheme's whole NAV history (latest first); today's NAV and any past date use it */
+function fetchMFHistory(schemeCode){
+  const code=String(schemeCode).trim();
+  return cachedLookup('mf:'+code,async()=>{
+    const res=await fetchT(`https://api.mfapi.in/mf/${encodeURIComponent(code)}`);
     if(!res.ok)throw new Error('MF history request failed');
     const j=await res.json();
-    const nav=Number(j?.data?.[0]?.nav);
+    return Array.isArray(j?.data)?j.data:[];
+  });
+}
+async function fetchMFNav(schemeCode,date=''){
+  const history=await fetchMFHistory(schemeCode);
+  if(!date){
+    const nav=Number(history[0]?.nav);
     if(!nav)throw new Error('No NAV returned');
     return nav;
   }
-  const res=await fetchT(`https://api.mfapi.in/mf/${encodeURIComponent(schemeCode)}`);
-  if(!res.ok)throw new Error('MF history request failed');
-  const j=await res.json();
   const target=Date.parse(`${date}T00:00:00`);
-  const history=Array.isArray(j?.data)?j.data:[];
   const match=history.find(item=>Date.parse(`${item.date.split('-').reverse().join('-')}T00:00:00`)<=target);
   const nav=Number(match?.nav);
   if(!nav)throw new Error('No NAV returned for the selected date');
   return nav;
 }
-async function fetchStockPrice(symbol,date=''){
-  if(!STOCK_PROXY_URL||STOCK_PROXY_URL.includes('PASTE-YOUR'))throw new Error('Stock price proxy not configured yet');
+function fetchStockPrice(symbol,date=''){
+  if(!STOCK_PROXY_URL||STOCK_PROXY_URL.includes('PASTE-YOUR'))return Promise.reject(new Error('Stock price proxy not configured yet'));
+  return cachedLookup(`stock:${String(symbol).trim().toUpperCase()}|${date}`,()=>fetchStockPriceRaw(symbol,date));
+}
+async function fetchStockPriceRaw(symbol,date){
   const res=await fetchT(`${STOCK_PROXY_URL}?symbol=${encodeURIComponent(symbol)}${date?`&date=${encodeURIComponent(date)}`:''}`);
   if(!res.ok)throw new Error(date?'No price returned for the selected date':'Price proxy request failed');
   const j=await res.json();
@@ -682,34 +700,41 @@ async function refreshAllPrices(){
   if(!holdings.length){toast('No holdings to refresh');return;}
   const btn=document.getElementById('refresh-prices-btn');
   if(btn){btn.disabled=true;btn.textContent='Refreshing…';}
-  let ok=0,fail=0,manual=0;
+  let ok=0,fail=0,manual=0,lookups=0;
   try{
-    // Resolve in small parallel batches instead of one request at a time.
-    // Each holding records when its price was last fetched, or why the fetch failed.
+    // Holdings of the same fund/stock (e.g. one per monthly SIP purchase) share a scheme code or
+    // symbol: look each one up once, in small parallel batches, and give every holding that result.
+    // A refresh always fetches fresh prices (the short lookup cache is cleared first).
     // Results are applied by id at the end: a sync merge during the fetches replaces the
     // state objects, and writes to the old ones would be lost.
-    const results=new Map();
-    const lookup=async h=>{
-      const src=holdPriceSource(h);
-      if(!src){manual++;return;}
-      try{
-        const price=src==='mf'?await fetchMFNav(h.schemeCode):await fetchStockPrice(h.symbol);
-        results.set(h.id,{price,at:Date.now()});ok++;
-      }catch(e){results.set(h.id,{error:(e&&e.message)||'Lookup failed',at:Date.now()});fail++;}
+    const keyOf=h=>{const src=holdPriceSource(h);return src==='mf'?'mf:'+String(h.schemeCode).trim():src==='stock'?'stock:'+String(h.symbol).trim().toUpperCase():'';};
+    const groups=new Map(); // key -> {src, code, ids}
+    holdings.forEach(h=>{
+      const k=keyOf(h);
+      if(!k){manual++;return;}
+      if(!groups.has(k))groups.set(k,{src:holdPriceSource(h),code:holdPriceSource(h)==='mf'?h.schemeCode:h.symbol,ids:[]});
+      groups.get(k).ids.push(h.id);
+    });
+    _priceCache.clear();
+    const results=new Map(); // key -> {price}|{error}
+    const lookup=async([k,g])=>{
+      try{results.set(k,{price:g.src==='mf'?await fetchMFNav(g.code):await fetchStockPrice(g.code),at:Date.now()});}
+      catch(e){results.set(k,{error:(e&&e.message)||'Lookup failed',at:Date.now()});}
     };
-    const list=holdings.slice();
-    for(let i=0;i<list.length;i+=4)await Promise.all(list.slice(i,i+4).map(lookup));
+    const entries=[...groups];
+    for(let i=0;i<entries.length;i+=4)await Promise.all(entries.slice(i,i+4).map(lookup));
+    lookups=entries.length;
     state.investments.holdings.forEach(h=>{
-      const r=results.get(h.id);if(!r)return;
-      if(r.error){h.priceError=r.error;h.priceErrorAt=r.at;}
-      else{h.nav=r.price;h.priceUpdatedAt=r.at;delete h.priceError;}
+      const k=keyOf(h),r=k&&results.get(k);if(!r)return;
+      if(r.error){h.priceError=r.error;h.priceErrorAt=r.at;fail++;}
+      else{h.nav=r.price;h.priceUpdatedAt=r.at;delete h.priceError;ok++;}
     });
     state.investments.lastPriceRefresh={at:Date.now(),ok,fail,manual};
     saveState({undo:false});rebuildAll();
   }finally{
     if(btn){btn.disabled=false;btn.textContent='↻ Refresh Prices';}
   }
-  toast(`Updated ${ok} price(s)`+(fail?`, ${fail} failed`:'')+(manual?`, ${manual} manual`:'')+(fail?' — see the list above the table':''),3600);
+  toast(`Updated ${ok} holding${ok===1?'':'s'} from ${lookups} price lookup${lookups===1?'':'s'}`+(fail?`, ${fail} failed`:'')+(manual?`, ${manual} manual`:'')+(fail?' — see the list above the table':''),3600);
 }
 /* "3:42 pm" for today, else "24 Nov, 3:42 pm" */
 function fmtStamp(ms){

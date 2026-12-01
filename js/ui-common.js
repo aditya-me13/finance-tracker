@@ -44,7 +44,7 @@ function doSignUp(){
    ft-auth-log     last AUTH_LOG_MAX sign-in / sign-out events on this device, for diagnosis
    ft-session      {uid,email,at,ver,keep}  the current sign-in on this device
    ft-last-account {email}                  shown as "Continue as …" until "Sign in to a different account" */
-const APP_VERSION='30';   // bump together with CACHE_NAME in sw.js (recorded in the auth log)
+const APP_VERSION='31';   // bump together with CACHE_NAME in sw.js (recorded in the auth log)
 const SESSION_EPOCH='1';  // bump only when every device must ask for the password again
 const SESSION_DAYS=15;
 const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account',AUTH_LOG_KEY='ft-auth-log',AUTH_LOG_MAX=20;

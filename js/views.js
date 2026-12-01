@@ -62,6 +62,7 @@ function quickAdd(){
 }
 function switchView(v){
   activeView=v;
+  if(v!=='analytics'&&typeof closeAnDrill==='function')closeAnDrill();
   document.getElementById('view-dashboard').classList.toggle('hidden',v!=='dashboard');
   document.getElementById('view-invest').classList.toggle('hidden',v!=='invest');
   document.getElementById('view-analytics').classList.toggle('hidden',v!=='analytics');

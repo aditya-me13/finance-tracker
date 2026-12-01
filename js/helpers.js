@@ -103,6 +103,34 @@ function showUndoToast(msg,restoreFn){
     if(typeof undoMuted==='function')undoMuted(restoreFn);else restoreFn();
   }});
 }
+/* XIRR: the yearly rate r at which the cash flows' present value is zero (actual/365 days).
+   flows: [{date:'YYYY-MM-DD', amount}] — money paid in is negative, money received is positive.
+   Returns a fraction (0.12 = 12% a year), or null if there is no sign change or no answer. */
+function xirr(flows){
+  const fl=flows.filter(f=>f&&f.date&&Number(f.amount)).map(f=>({t:Date.parse(f.date+'T00:00:00'),a:Number(f.amount)}));
+  if(fl.length<2||!fl.some(f=>f.a<0)||!fl.some(f=>f.a>0))return null;
+  const t0=Math.min(...fl.map(f=>f.t)),yrs=fl.map(f=>(f.t-t0)/(365*864e5));
+  const npv=r=>fl.reduce((s,f,i)=>s+f.a/Math.pow(1+r,yrs[i]),0);
+  const dnpv=r=>fl.reduce((s,f,i)=>s-yrs[i]*f.a/Math.pow(1+r,yrs[i]+1),0);
+  let r=0.1;
+  for(let i=0;i<60;i++){
+    const v=npv(r),d=dnpv(r);
+    if(!isFinite(v)||!isFinite(d)||d===0)break;
+    const nr=r-v/d;
+    if(!isFinite(nr)||nr<=-0.999)break;
+    if(Math.abs(nr-r)<1e-9)return nr;
+    r=nr;
+  }
+  // Newton didn't settle: bisect over -99.9% … +1000%
+  let lo=-0.999,hi=10,flo=npv(lo),fhi=npv(hi);
+  if(!isFinite(flo)||!isFinite(fhi)||flo*fhi>0)return null;
+  for(let i=0;i<200;i++){
+    const mid=(lo+hi)/2,fm=npv(mid);
+    if(Math.abs(fm)<1e-7||hi-lo<1e-10)return mid;
+    if(flo*fm<0){hi=mid;}else{lo=mid;flo=fm;}
+  }
+  return(lo+hi)/2;
+}
 /* Categories the user can pick: everything except deleted (hidden) ones. ctx is 'expense' or 'income'. */
 const isHiddenCat=(ctx,c)=>!!(state.hiddenCategories&&(state.hiddenCategories[ctx]||[]).includes(c));
 const activeCats=ctx=>(state.categories[ctx]||[]).filter(c=>!isHiddenCat(ctx,c));

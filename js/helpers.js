@@ -95,8 +95,17 @@ function toast(msg,ms=2400,action=null){
 /* Generic "Deleted. Undo?" pattern — the item is already removed & saved;
    restoreFn puts it back if the user clicks Undo within the toast window. */
 function showUndoToast(msg,restoreFn){
-  toast(msg,5000,{label:'Undo',onClick:restoreFn});
+  // The action was just saved, so it is the newest Ctrl/Cmd+Z step: drop that step when the
+  // toast's own Undo is used, and don't record the restore as a new step
+  const step=typeof undoLatestStep==='function'?undoLatestStep():null;
+  toast(msg,5000,{label:'Undo',onClick:()=>{
+    if(typeof undoForget==='function')undoForget(step);
+    if(typeof undoMuted==='function')undoMuted(restoreFn);else restoreFn();
+  }});
 }
+/* An investment log entry whose holding no longer exists (e.g. left behind by a sync race).
+   It still moves money in the balances, so it must be deletable from the log. */
+const isOrphanInvest=t=>t.type==='invest'&&!state.investments.holdings.some(h=>h.id===t.holdingId);
 /* ── Confirm dialog: one modal, re-labelled per use so the title and button
    always name the action that will actually happen ─────────────────────── */
 const _CONFIRM_ICONS={

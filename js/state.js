@@ -127,10 +127,12 @@ function stampCreatedAt(){
   let n=Date.now();
   state.transactions.forEach(t=>{if(!t.createdAt)t.createdAt=n++;});
 }
-function saveState(){
+/* opts.undo===false: automatic saves (recurring auto-log, price refresh) that Ctrl/Cmd+Z should skip */
+function saveState(opts){
   if(typeof resetSplitAllocMemo==='function')resetSplitAllocMemo();
   stampCreatedAt();
   if(!currentUid)return;
+  if(!(opts&&opts.undo===false)&&typeof recordUndo==='function')recordUndo(_syncBase,state);
   _syncMeta=stampChanges(_syncBase,state,_syncMeta,Date.now());
   _syncBase=syncClone(state);
   saveLocal();
@@ -156,6 +158,7 @@ function startLiveSync(){
 }
 async function loadStateFromCloud(){
   _cloudReady=false;
+  if(typeof undoReset==='function')undoReset(); // undo history belongs to the account that made it
   const local=loadLocalCache();
   let meta=null;try{meta=JSON.parse(localStorage.getItem(metaKey())||'null');}catch(e){}
   const legacy=local&&!meta; // cached before item-level sync existed

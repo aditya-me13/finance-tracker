@@ -336,9 +336,10 @@ function buildRow(t,canDel,selectable){
     subLabel=acLabel(t.destType,t.destId)+(isn>1?` &middot; <span style="color:#0e7490;font-weight:600" title="Analytics count ${fmt(Number(t.amount)/isn)} in each of ${isn} months">spread over ${isn} months</span>`:'')+(t.splitSettle?` &middot; <span style="color:#7c3aed;font-weight:600">Split settlement — received</span>${t.settled?' <span style="color:var(--text-muted)">(settled)</span>':''}`:'')+(t.desc?' &middot; '+esc(t.desc):'');
     amtStr='+'+fmt(t.amount);amtCol='#166534';
   }else if(t.type==='invest'){
+    const orphan=isOrphanInvest(t);
     iconBg='#ede9fe';iconTxt='IV';mainLabel='Invested — '+esc(t.name||'Holding');
-    subLabel=trLabel('inv:'+t.accountId)+(t.sourceKey?` &middot; paid from ${trLabel(t.sourceKey)}`:'')+(t.units?` &middot; ${t.units} units @ ${fmt(t.buyPrice)}`:'');
-    amtStr=fmt(t.amount);amtCol='#7c3aed';canDel=false;
+    subLabel=(orphan?`<span style="color:#b45309;font-weight:600" title="The holding this entry belonged to was deleted. Delete this entry to fix your balances.">Holding no longer exists</span> &middot; `:'')+trLabel('inv:'+t.accountId)+(t.sourceKey?` &middot; paid from ${trLabel(t.sourceKey)}`:'')+(t.units?` &middot; ${t.units} units @ ${fmt(t.buyPrice)}`:'');
+    amtStr=fmt(t.amount);amtCol='#7c3aed';canDel=canDel&&orphan;
   }else if(t.type==='divest'){
     iconBg='#dcfce7';iconTxt='SL';mainLabel='Sold — '+esc(t.name||'Holding');
     subLabel=`${t.units} units @ ${fmt(t.sellPrice)} &middot; credited to ${trLabel(t.destKey)}`+(typeof t.costBasis==='number'?` &middot; ${(t.amount-t.costBasis)>=0?'gain':'loss'} ${fmt(Math.abs(t.amount-t.costBasis))}`:'');
@@ -348,7 +349,7 @@ function buildRow(t,canDel,selectable){
     subLabel=trLabel(t.fromKey)+' &rarr; '+trLabel(t.toKey)+(t.note?' &middot; '+esc(t.note):'');
     amtStr=fmt(t.amount);amtCol='#1d4ed8';
   }
-  const bulkCheckbox=(selectable&&(t.type==='expense'||t.type==='income'))
+  const bulkCheckbox=(selectable&&BULK_SELECTABLE(t))
     ?`<input type="checkbox" ${bulkSelectedIds.has(t.id)?'checked':''} onchange="toggleBulkSelect('${t.id}',this.checked)" style="accent-color:#1c1917;cursor:pointer;flex-shrink:0" title="Select for bulk actions"/>`
     :'';
   row.innerHTML=`

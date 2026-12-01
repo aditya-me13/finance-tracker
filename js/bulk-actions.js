@@ -1,10 +1,12 @@
 /* ── Bulk Actions on Filtered Transactions ───────────────────
-   Scope: only expense/income rows are selectable (they're the only
+   Scope: expense, income and transfer rows are selectable. Delete works on
+   all of them; recategorize and tag only touch expense/income (the only
    types with a category + tags). Selection resets whenever the
    filter changes, since "select all" only ever means the current
    filtered set. ──────────────────────────────────────────── */
+const BULK_SELECTABLE=t=>t.type==='expense'||t.type==='income'||t.type==='transfer';
 function bulkSelectableTxns(){
-  return filteredTxns().filter(t=>t.type==='expense'||t.type==='income');
+  return filteredTxns().filter(BULK_SELECTABLE);
 }
 function toggleBulkSelect(id,checked){
   if(checked)bulkSelectedIds.add(id);else bulkSelectedIds.delete(id);
@@ -63,11 +65,14 @@ function bulkDeleteSelected(){
 /* ── Bulk Recategorize ────────────────────────────────────── */
 function openBulkRecatModal(){
   if(!bulkSelectedIds.size){toast('Select at least one transaction');return;}
-  const selected=state.transactions.filter(t=>bulkSelectedIds.has(t.id));
+  const selected=state.transactions.filter(t=>bulkSelectedIds.has(t.id)&&(t.type==='expense'||t.type==='income'));
   const types=new Set(selected.map(t=>t.type));
   const body=document.getElementById('bulk-recat-body');
   const btn=document.getElementById('bulk-recat-confirm-btn');
-  if(types.size>1){
+  if(!selected.length){
+    body.innerHTML=`<p style="font-size:.82rem;color:#ef4444;line-height:1.5">Transfers have no category. Select some expenses or income to recategorize.</p>`;
+    btn.disabled=true;btn.style.opacity='.5';
+  }else if(types.size>1){
     body.innerHTML=`<p style="font-size:.82rem;color:#ef4444;line-height:1.5">Your selection includes both expenses and income. Narrow your filter to just one type (e.g. pick any Expense category) before bulk recategorizing.</p>`;
     btn.disabled=true;btn.style.opacity='.5';
   }else{

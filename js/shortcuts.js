@@ -23,6 +23,13 @@ document.addEventListener('keydown',e=>{
     if(!document.getElementById('auth-gate').classList.contains('hidden')||anyModalOpen())return;
     e.preventDefault();if(!e.repeat)toggleSidebar();return;
   }
+  // Ctrl/Cmd+Z: undo the last change made in the last 2 minutes. Inside a text field the
+  // browser's own text undo applies instead; Shift (redo) is left alone.
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==='z'||e.key==='Z')){
+    if(!document.getElementById('auth-gate').classList.contains('hidden')||anyModalOpen())return;
+    if(isTypingContext(e.target))return;
+    e.preventDefault();if(!e.repeat)undoLast();return;
+  }
   // Ignore other shortcuts while typing in a field or while a modal is open
   if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;
   if(!document.getElementById('auth-gate').classList.contains('hidden'))return;

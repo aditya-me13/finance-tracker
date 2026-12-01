@@ -77,7 +77,7 @@ function openBulkRecatModal(){
     btn.disabled=true;btn.style.opacity='.5';
   }else{
     const type=[...types][0];
-    const cats=type==='expense'?state.categories.expense:state.categories.income;
+    const cats=activeCats(type);
     body.innerHTML=`
       <p style="font-size:.78rem;color:#78716c;margin-bottom:8px">Change category for ${selected.length} ${type} transaction(s):</p>
       <select id="bulk-recat-select" class="pl">${cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>`;

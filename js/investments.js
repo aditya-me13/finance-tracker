@@ -686,15 +686,24 @@ async function refreshAllPrices(){
   try{
     // Resolve in small parallel batches instead of one request at a time.
     // Each holding records when its price was last fetched, or why the fetch failed.
+    // Results are applied by id at the end: a sync merge during the fetches replaces the
+    // state objects, and writes to the old ones would be lost.
+    const results=new Map();
     const lookup=async h=>{
       const src=holdPriceSource(h);
       if(!src){manual++;return;}
       try{
         const price=src==='mf'?await fetchMFNav(h.schemeCode):await fetchStockPrice(h.symbol);
-        h.nav=price;h.priceUpdatedAt=Date.now();delete h.priceError;ok++;
-      }catch(e){h.priceError=(e&&e.message)||'Lookup failed';h.priceErrorAt=Date.now();fail++;}
+        results.set(h.id,{price,at:Date.now()});ok++;
+      }catch(e){results.set(h.id,{error:(e&&e.message)||'Lookup failed',at:Date.now()});fail++;}
     };
-    for(let i=0;i<holdings.length;i+=4)await Promise.all(holdings.slice(i,i+4).map(lookup));
+    const list=holdings.slice();
+    for(let i=0;i<list.length;i+=4)await Promise.all(list.slice(i,i+4).map(lookup));
+    state.investments.holdings.forEach(h=>{
+      const r=results.get(h.id);if(!r)return;
+      if(r.error){h.priceError=r.error;h.priceErrorAt=r.at;}
+      else{h.nav=r.price;h.priceUpdatedAt=r.at;delete h.priceError;}
+    });
     state.investments.lastPriceRefresh={at:Date.now(),ok,fail,manual};
     saveState({undo:false});rebuildAll();
   }finally{

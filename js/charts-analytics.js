@@ -39,17 +39,18 @@ function renderBarChartFY(fy,exps){
   });
 }
 
-function buildDonut(key,canvasId,legId,labels,data,bgs,fgs,emptyMsg){
+function buildDonut(key,canvasId,legId,labels,data,bgs,fgs,emptyMsg,onPick){
   const empty=!labels.length;
   const leg=document.getElementById(legId);
   leg.innerHTML=empty?`<span style="font-size:.78rem;color:var(--text-muted)">${emptyMsg}</span>`:
-    (()=>{const tot=data.reduce((a,b)=>a+b,0);return labels.map((l,i)=>`<div style="display:flex;align-items:center;gap:5px;margin-bottom:2px"><span style="width:8px;height:8px;border-radius:2px;background:${fgs[i]};flex-shrink:0"></span><span style="font-size:.78rem;color:#57534e;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l)}</span><span class="num" style="font-size:.72rem;color:var(--text-muted)">${tot>0?((data[i]/tot)*100).toFixed(0):0}%</span></div>`).join('');})();
+    (()=>{const tot=data.reduce((a,b)=>a+b,0);return labels.map((l,i)=>`<div class="${onPick?'an-pick':''}" data-i="${i}" ${onPick?`role="button" tabindex="0" title="See payments: ${esc(l)}"`:''} style="display:flex;align-items:center;gap:5px;margin-bottom:2px"><span style="width:8px;height:8px;border-radius:2px;background:${fgs[i]};flex-shrink:0"></span><span style="font-size:.78rem;color:#57534e;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l)}</span><span class="num" style="font-size:.72rem;color:var(--text-muted)">${tot>0?((data[i]/tot)*100).toFixed(0):0}%</span></div>`).join('');})();
   destroyChart(key);
   CH[key]=new Chart(document.getElementById(canvasId).getContext('2d'),{
     type:'doughnut',
     data:{labels,datasets:[{data:empty?[1]:data,backgroundColor:empty?['#f4f3f0']:bgs,borderColor:empty?['#e7e5e4']:fgs,borderWidth:2,hoverOffset:4}]},
-    options:{cutout:'67%',plugins:{legend:{display:false},tooltip:{enabled:!empty,callbacks:{label:c=>' '+fmt(c.raw)}}},responsive:true,maintainAspectRatio:true}
+    options:anClickable({cutout:'67%',plugins:{legend:{display:false},tooltip:{enabled:!empty,callbacks:{label:c=>' '+fmt(c.raw)}}},responsive:true,maintainAspectRatio:true},empty?null:onPick)
   });
+  if(onPick&&!empty)anBindPickList(leg,i=>onPick(i,0));
 }
 
 function renderQuickCharts(){
@@ -141,6 +142,7 @@ function renderAnalytics(){
   renderTopCategories(exps);
   renderNetWorthChart();
   renderSavingsRate(totalSpent,totalInc);
+  if(anDrillSpec)renderAnDrill(); // keep an open payments panel in step with the range / new data
 }
 
 function renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers){
@@ -188,13 +190,13 @@ function renderBvaChart(exps,from,to){
       {label:'Budget',data:budData,backgroundColor:'#e7e5e4',borderRadius:4,barPercentage:.55,categoryPercentage:.75},
       {label:'Spent',data:actData,backgroundColor:actData.map((v,i)=>{const b=budData[i];if(!b)return'#a8a29e';if(v>=b)return'#fca5a5';if(v>=b*.8)return'#fcd34d';return'#86efac';}),borderRadius:4,barPercentage:.55,categoryPercentage:.75},
     ]},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    options:anClickable({indexAxis:'y',responsive:true,maintainAspectRatio:false,
       plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:11},color:'#78716c',boxWidth:10,boxHeight:10}},
         tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
       scales:{
         x:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}},
         y:{grid:{display:false},ticks:{font:{family:'DM Sans',size:11},color:'#57534e'}}
-      }}
+      }},i=>openAnDrill({kind:'expCat',cat:allCats[i],via:'Budget vs actual'}))
   });
 }
 
@@ -204,7 +206,7 @@ function renderAnExpDonut(exps){
   const bgs=labels.map((_,i)=>{const idx=state.categories.expense.indexOf(_);return cpal(idx>=0?idx:i).bg;});
   const fgs=labels.map((_,i)=>{const idx=state.categories.expense.indexOf(_);return cpal(idx>=0?idx:i).fg;});
   document.getElementById('an-exp-empty').classList.toggle('hidden',labels.length>0);
-  buildDonut('anExpD','an-exp-donut','an-exp-leg',labels,data,bgs,fgs,'No expenses this period');
+  buildDonut('anExpD','an-exp-donut','an-exp-leg',labels,data,bgs,fgs,'No expenses this period',i=>openAnDrill({kind:'expCat',cat:labels[i],via:'Expenses by category'}));
 }
 
 function renderAnIncDonut(incs){
@@ -214,7 +216,7 @@ function renderAnIncDonut(incs){
   const bgs=labels.map((_,i)=>INC_PAL[i%INC_PAL.length].bg);
   const fgs=labels.map((_,i)=>INC_PAL[i%INC_PAL.length].fg);
   document.getElementById('an-inc-empty').classList.toggle('hidden',labels.length>0);
-  buildDonut('anIncD','an-inc-donut','an-inc-leg',labels,data,bgs,fgs,'No income this period');
+  buildDonut('anIncD','an-inc-donut','an-inc-leg',labels,data,bgs,fgs,'No income this period',i=>openAnDrill({kind:'incCat',cat:labels[i],via:'Income by category'}));
 }
 
 function renderCashflowChart(from,to,surplus){
@@ -238,11 +240,12 @@ function renderCashflowChart(from,to,surplus){
       {label:'Income',data:incData,backgroundColor:'rgba(34,197,94,.7)',borderColor:'#22c55e',borderWidth:1.5,borderRadius:4,barPercentage:.55,categoryPercentage:.7},
       {label:'Expenses',data:expData,backgroundColor:'rgba(239,68,68,.65)',borderColor:'#ef4444',borderWidth:1.5,borderRadius:4,barPercentage:.55,categoryPercentage:.7},
     ]},
-    options:{responsive:true,maintainAspectRatio:false,
+    options:anClickable({responsive:true,maintainAspectRatio:false,
       plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:11},color:'#78716c',boxWidth:10,boxHeight:10}},
         tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
       scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
-        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}}
+        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}},
+      (i,d)=>openAnDrill({kind:'cashflow',mk:months[i],flow:d===0?'income':'expense',via:'Cash flow'}))
   });
 }
 
@@ -261,18 +264,19 @@ function renderHistChart(){
   const mkExps=mk=>all.filter(t=>t.type==='expense'&&!t.splitSettle&&mkOf(t.date)===mk);
   const shortLbl=mkShortLabel;
   const ds=[];
-  if(showBank)ds.push({label:'Bank/UPI',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='bank').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(59,130,246,.75)',borderColor:'#3b82f6',borderWidth:2,borderRadius:4,stack:'s'});
-  if(showCash)ds.push({label:'Cash',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cash').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(34,197,94,.75)',borderColor:'#22c55e',borderWidth:2,borderRadius:4,stack:'s'});
-  if(showCC)  ds.push({label:'CC',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cc').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(245,158,11,.75)',borderColor:'#f59e0b',borderWidth:2,borderRadius:4,stack:'s'});
-  if(showShared)ds.push({label:'Roommate Split',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='shared').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(124,58,237,.75)',borderColor:'#7c3aed',borderWidth:2,borderRadius:4,stack:'s'});
+  if(showBank)ds.push({acType:'bank',label:'Bank/UPI',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='bank').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(59,130,246,.75)',borderColor:'#3b82f6',borderWidth:2,borderRadius:4,stack:'s'});
+  if(showCash)ds.push({acType:'cash',label:'Cash',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cash').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(34,197,94,.75)',borderColor:'#22c55e',borderWidth:2,borderRadius:4,stack:'s'});
+  if(showCC)  ds.push({acType:'cc',label:'CC',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cc').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(245,158,11,.75)',borderColor:'#f59e0b',borderWidth:2,borderRadius:4,stack:'s'});
+  if(showShared)ds.push({acType:'shared',label:'Roommate Split',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='shared').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(124,58,237,.75)',borderColor:'#7c3aed',borderWidth:2,borderRadius:4,stack:'s'});
   destroyChart('hist');
   CH.hist=new Chart(document.getElementById('an-hist').getContext('2d'),{
     type:'bar',data:{labels:months.map(shortLbl),datasets:ds},
-    options:{responsive:true,maintainAspectRatio:false,
+    options:anClickable({responsive:true,maintainAspectRatio:false,
       plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:11},color:'#78716c',boxWidth:10,boxHeight:10}},
         tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
       scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
-        y:{grid:{color:'#f4f3f0'},stacked:true,ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}}
+        y:{grid:{color:'#f4f3f0'},stacked:true,ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}},
+      (i,d)=>openAnDrill({kind:'hist',mk:months[i],acType:ds[d].acType,label:ds[d].label,via:'Spending history'}))
   });
 }
 
@@ -294,11 +298,12 @@ function renderTrendChart(exps,from,to){
       {type:'bar',label:'Daily',data,backgroundColor:'#e7e5e4',borderRadius:2,barPercentage:.8,order:2},
       {type:'line',label:'7d Avg',data:avg,borderColor:'#1c1917',borderWidth:2,pointRadius:0,tension:.4,fill:false,order:1},
     ]},
-    options:{responsive:true,maintainAspectRatio:false,
+    options:anClickable({responsive:true,maintainAspectRatio:false,
       plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:10},color:'#78716c',boxWidth:10,boxHeight:8}},
-        tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
+        tooltip:{callbacks:{title:items=>items.length?fmtDMY(dates[items[0].dataIndex]):'',label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
       scales:{x:{grid:{display:false},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',maxTicksLimit:12}},
-        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}}
+        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}},
+      i=>openAnDrill({kind:'day',date:dates[i],via:'Daily spending'}))
   });
 }
 
@@ -308,10 +313,10 @@ function renderTopCategories(exps){
   const maxV=sorted[0]?.[1]||1;
   const wrap=document.getElementById('an-top-cats');
   if(!sorted.length){wrap.innerHTML='<div style="font-size:.82rem;color:var(--text-muted);text-align:center;padding:20px 0">No data</div>';return;}
-  wrap.innerHTML=sorted.map(([cat,val])=>{
+  wrap.innerHTML=sorted.map(([cat,val],i)=>{
     const ci=state.categories.expense.indexOf(cat),col=cpal(ci>=0?ci:0);
     const pct=(val/maxV)*100;
-    return`<div>
+    return`<div class="an-pick" data-i="${i}" role="button" tabindex="0" title="See payments: ${esc(cat)}">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
         <div style="display:flex;align-items:center;gap:5px">
           <span style="width:7px;height:7px;border-radius:50%;background:${col.fg};flex-shrink:0;display:inline-block"></span>
@@ -322,6 +327,7 @@ function renderTopCategories(exps){
       <div class="pt"><div class="pf" style="width:${pct}%;background:${col.fg};opacity:.7"></div></div>
     </div>`;
   }).join('');
+  anBindPickList(wrap,i=>openAnDrill({kind:'expCat',cat:sorted[i][0],via:'Top categories'}));
 }
 
 function renderNetWorthChart(){
@@ -390,3 +396,89 @@ function renderSavingsRate(totalSpent,totalInc){
     </div>`;
 }
 
+
+/* ── Payments panel: click a chart bar / slice / category to list the transactions behind it ──
+   View only. Each spec rebuilds its list with the same rules (and amounts) as its chart, so the
+   panel total equals the figure clicked, and it follows the date range and live data. */
+let anDrillSpec=null;
+/* Chart options + click-to-drill: pointer cursor over data, a hint in the tooltip, onPick(index, datasetIndex) */
+function anClickable(opts,onPick){
+  if(!onPick)return opts;
+  const tip=opts.plugins.tooltip=opts.plugins.tooltip||{};
+  tip.callbacks={...(tip.callbacks||{}),footer:()=>'Click to see payments'};
+  tip.footerFont={family:'DM Sans',size:10,weight:'normal'};tip.footerColor='#d6d3d1';
+  opts.onHover=(e,els)=>{const c=e.native&&e.native.target;if(c)c.style.cursor=els.length?'pointer':'default';};
+  opts.onClick=(e,els)=>{if(els.length)onPick(els[0].index,els[0].datasetIndex);};
+  return opts;
+}
+/* Clickable HTML rows (donut legends, top categories): .an-pick[data-i] by click or Enter/Space */
+function anBindPickList(wrap,onPick){
+  wrap.querySelectorAll('.an-pick').forEach(el=>{
+    const go=()=>onPick(Number(el.dataset.i));
+    el.onclick=go;
+    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};
+  });
+}
+const anRangeLabel=(from,to)=>from===to?fmtDMY(from):`${fmtDMY(from)} – ${fmtDMY(to)}`;
+/* {title, sub, txns, amt, basis} for a spec, using each chart's own rules */
+function anDrillData(sp){
+  const{from,to}=getRangeDates();
+  const exp=t=>t.type==='expense'&&!t.splitSettle;
+  if(sp.kind==='expCat')return{title:sp.cat,sub:anRangeLabel(from,to),amt:shareAmount,basis:'your share',
+    txns:aTxnsInRange(from,to).filter(t=>exp(t)&&t.category===sp.cat)};
+  if(sp.kind==='incCat')return{title:sp.cat+' income',sub:anRangeLabel(from,to),amt:t=>Number(t.amount)||0,basis:'amount received',
+    txns:aTxnsInRange(from,to).filter(t=>t.type==='income'&&!t.splitSettle&&t.category===sp.cat)};
+  if(sp.kind==='day')return{title:'Spending on '+fmtDMY(sp.date),sub:'',amt:shareAmount,basis:'your share',
+    txns:aTxnsInRange(sp.date,sp.date).filter(exp)};
+  const r=mkRange(sp.mk),mkLbl=`${mkShortLabel(sp.mk)} · ${anRangeLabel(r.from,r.to)}`;
+  if(sp.kind==='cashflow'){
+    const inc=sp.flow==='income';
+    return{title:inc?'Income':'Expenses',sub:mkLbl,amt:t=>Number(t.amount)||0,basis:inc?'amount received':'full amount paid',
+      txns:analyticsTxns().filter(t=>mkOf(t.date)===sp.mk&&t.type===(inc?'income':'expense')&&!t.splitSettle)};
+  }
+  if(sp.kind==='hist')return{title:sp.label+' spending',sub:mkLbl,amt:shareAmount,basis:'your share',
+    txns:analyticsTxns().filter(t=>mkOf(t.date)===sp.mk&&exp(t)&&t.acType===sp.acType)};
+  return{title:'',sub:'',amt:()=>0,basis:'',txns:[]};
+}
+function openAnDrill(spec){
+  const fresh=!anDrillSpec;
+  anDrillSpec=spec;
+  renderAnDrill();
+  const p=document.getElementById('an-drill');
+  p.classList.remove('hidden');
+  requestAnimationFrame(()=>p.classList.add('open'));
+  if(fresh)document.getElementById('an-drill-close').focus({preventScroll:true});
+}
+function closeAnDrill(){
+  if(!anDrillSpec)return false;
+  anDrillSpec=null;
+  const p=document.getElementById('an-drill');
+  p.classList.remove('open');
+  setTimeout(()=>{if(!anDrillSpec)p.classList.add('hidden');},200);
+  return true;
+}
+function renderAnDrill(){
+  if(!anDrillSpec)return;
+  const d=anDrillData(anDrillSpec);
+  const txns=d.txns.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
+  const total=txns.reduce((s,t)=>s+d.amt(t),0);
+  document.getElementById('an-drill-title').textContent=d.title;
+  document.getElementById('an-drill-sub').textContent=[anDrillSpec.via,d.sub].filter(Boolean).join(' · ');
+  document.getElementById('an-drill-total').innerHTML=`<span class="num">${fmt(total)}</span><span>${txns.length} payment${txns.length===1?'':'s'} · ${d.basis}</span>`;
+  const list=document.getElementById('an-drill-list');
+  list.innerHTML='';
+  if(!txns.length){list.innerHTML='<div class="an-drill-empty">No payments here for this range</div>';return;}
+  let day='',i=0;
+  txns.forEach(t=>{
+    if(t.date!==day){
+      day=t.date;i=0;
+      const dayTot=txns.filter(x=>x.date===day).reduce((s,x)=>s+d.amt(x),0);
+      const h=document.createElement('div');h.className='an-drill-day';
+      h.innerHTML=`<span>${fmtDMY(day)}</span><span class="num">${fmt(dayTot)}</span>`;
+      list.appendChild(h);
+    }
+    const row=buildRow(t,false,false); // canDel=false: no edit / delete buttons
+    if(i++%2)row.classList.add('alt');
+    list.appendChild(row);
+  });
+}

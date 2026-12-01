@@ -103,6 +103,11 @@ function showUndoToast(msg,restoreFn){
     if(typeof undoMuted==='function')undoMuted(restoreFn);else restoreFn();
   }});
 }
+/* Categories the user can pick: everything except deleted (hidden) ones. ctx is 'expense' or 'income'. */
+const isHiddenCat=(ctx,c)=>!!(state.hiddenCategories&&(state.hiddenCategories[ctx]||[]).includes(c));
+const activeCats=ctx=>(state.categories[ctx]||[]).filter(c=>!isHiddenCat(ctx,c));
+/* Color for a category: by its position in the full list, so deleting one doesn't recolor the rest */
+const catCol=(ctx,c)=>{const i=(state.categories[ctx]||[]).indexOf(c);return cpal(i>=0?i:0);};
 /* An investment log entry whose holding no longer exists (e.g. left behind by a sync race).
    It still moves money in the balances, so it must be deletable from the log. */
 const isOrphanInvest=t=>t.type==='invest'&&!state.investments.holdings.some(h=>h.id===t.holdingId);

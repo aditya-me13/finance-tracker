@@ -74,7 +74,12 @@ function mergeCloudDoc(d,render){
   const m=mergeStates(state,_syncMeta,R,Rm);
   const before=syncCanon(state),changed=syncCanon(m.state)!==before;
   state=m.state;_syncMeta=m.meta;
+  const merged=syncClone(state);
   normalizeState();
+  // Fixes normalizeState makes (e.g. a missing tags list) must be recorded as changes. Otherwise the
+  // cloud keeps the unfixed copy, every merge fixes it again, differs, pushes the same unfixed copy
+  // (the tie goes to the cloud) and gets it back: an endless sync loop that re-renders constantly.
+  if(syncCanon(merged)!==syncCanon(state))_syncMeta=stampChanges(merged,state,_syncMeta,Date.now(),true);
   _syncBase=syncClone(state);
   saveLocal();
   if(changed&&render&&_appBooted){rebuildAll();}
@@ -189,6 +194,13 @@ function normalizeState(){
   if(!state.categories)state.categories={expense:[...DEF_EXP],income:[...DEF_INC]};
   if(!state.categories.expense)state.categories.expense=[...DEF_EXP];
   if(!state.categories.income)state.categories.income=[...DEF_INC];
+  // Deleted categories stay in state.categories (so past records keep their color in charts) and are
+  // listed here; every category picker skips them. Names no longer in the list are dropped.
+  if(!state.hiddenCategories||typeof state.hiddenCategories!=='object')state.hiddenCategories={expense:[],income:[]};
+  ['expense','income'].forEach(k=>{
+    const h=Array.isArray(state.hiddenCategories[k])?state.hiddenCategories[k]:[];
+    state.hiddenCategories[k]=h.filter(c=>state.categories[k].includes(c));
+  });
   if(!state.transactions)state.transactions=[];
   if(!state.categoryBudgets)state.categoryBudgets={};
   if(!state.investments)state.investments={accounts:[],holdings:[]};

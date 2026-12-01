@@ -111,8 +111,9 @@ function fillTxnFilterCatOpts(){
   if(!sel)return;
   const prev=sel.value;
   let html='<option value="">All Categories</option>';
-  if(state.categories.expense.length)html+='<optgroup label="Expense">'+state.categories.expense.map(c=>`<option value="exp:${esc(c)}">${esc(c)}</option>`).join('')+'</optgroup>';
-  if(state.categories.income.length)html+='<optgroup label="Income">'+state.categories.income.map(c=>`<option value="inc:${esc(c)}">${esc(c)}</option>`).join('')+'</optgroup>';
+  const ex=activeCats('expense'),inc=activeCats('income');
+  if(ex.length)html+='<optgroup label="Expense">'+ex.map(c=>`<option value="exp:${esc(c)}">${esc(c)}</option>`).join('')+'</optgroup>';
+  if(inc.length)html+='<optgroup label="Income">'+inc.map(c=>`<option value="inc:${esc(c)}">${esc(c)}</option>`).join('')+'</optgroup>';
   sel.innerHTML=html;
   if(prev&&Array.from(sel.options).some(o=>o.value===prev))sel.value=prev;
 }

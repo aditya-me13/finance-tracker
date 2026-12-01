@@ -199,7 +199,7 @@ function openRecurringEdit(id){
   document.getElementById('re-amt').value=r.amount;
   document.getElementById('re-share-wrap').classList.toggle('hidden',!isShared);
   document.getElementById('re-share').value=isShared?(r.myShare!==undefined?r.myShare:r.amount):'';
-  const cats=state.categories[r.type==='income'?'income':'expense']||[];
+  const cats=activeCats(r.type==='income'?'income':'expense');
   const opts=cats.includes(r.category)?cats:[r.category,...cats]; // keep a category that was since removed
   document.getElementById('re-cat').innerHTML=opts.map(c=>`<option value="${esc(c)}"${c===r.category?' selected':''}>${esc(c)}</option>`).join('');
   document.getElementById('re-desc').value=r.desc||'';

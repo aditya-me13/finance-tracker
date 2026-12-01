@@ -21,12 +21,12 @@ function restoreLastEntries(){
   const dateOk=c=>c&&c.date&&c.savedOn===today();
   if(e){
     if(['bank','cc','cash'].includes(e.acType))document.getElementById('e-actype').value=e.acType;
-    if(e.category&&state.categories.expense.includes(e.category))selExpCat=e.category;
+    if(e.category&&activeCats('expense').includes(e.category))selExpCat=e.category;
     if(dateOk(e))setDateVal('e-date',e.date);
   }
   if(i){
     if(['bank','cc','cash'].includes(i.acType))document.getElementById('i-actype').value=i.acType;
-    if(i.category&&state.categories.income.includes(i.category))selIncCat=i.category;
+    if(i.category&&activeCats('income').includes(i.category))selIncCat=i.category;
     if(dateOk(i))setDateVal('i-date',i.date);
   }
   if(t&&dateOk(t))setDateVal('t-date',t.date);
@@ -105,8 +105,8 @@ function openEditTxn(id){
   document.getElementById('et-desc-label').textContent=isTr?'Note':'Description';
   document.getElementById('et-desc').value=(isTr?t.note:t.desc)||'';
   if(!isTr){
-    const list=state.categories[isExp?'expense':'income'].slice();
-    if(t.category&&!list.includes(t.category))list.push(t.category);
+    const list=activeCats(isExp?'expense':'income');
+    if(t.category&&!list.includes(t.category))list.unshift(t.category); // keep its own (possibly deleted) category
     document.getElementById('et-cat').innerHTML=list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
     document.getElementById('et-cat').value=t.category;
     if(!owed){
@@ -171,11 +171,14 @@ function saveEditTxn(){
 
 /* ── Chips ────────────────────────────────────────────────── */
 function renderChips(ctx){
-  const id=ctx==='expense'?'e-chips':'i-chips',cats=state.categories[ctx];
+  const id=ctx==='expense'?'e-chips':'i-chips',cats=activeCats(ctx);
+  // A selected category that was since deleted is dropped from the form
+  if(ctx==='expense'&&selExpCat&&!cats.includes(selExpCat))selExpCat=null;
+  if(ctx==='income'&&selIncCat&&!cats.includes(selIncCat))selIncCat=null;
   const sel=ctx==='expense'?selExpCat:selIncCat,wrap=document.getElementById(id);
   wrap.innerHTML='';
-  cats.forEach((cat,i)=>{
-    const col=cpal(i),btn=document.createElement('button');
+  cats.forEach(cat=>{
+    const col=catCol(ctx,cat),btn=document.createElement('button');
     btn.className='chip'+(cat===sel?' selected':'');
     btn.style.background=col.bg;btn.style.color=col.fg;btn.textContent=cat;
     btn.onclick=()=>{if(ctx==='expense')selExpCat=selExpCat===cat?null:cat;else selIncCat=selIncCat===cat?null:cat;renderChips(ctx);};
@@ -186,12 +189,80 @@ function renderChips(ctx){
   plus.innerHTML=`<svg style="width:10px;height:10px;margin-right:3px" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>Add`;
   plus.onclick=()=>{document.getElementById('cat-ctx').value=ctx;document.getElementById('cat-title').textContent=ctx==='expense'?'Add Expense Category':'Add Income Category';document.getElementById('inp-cat').value='';openModal('modal-cat');};
   wrap.appendChild(plus);
+  const manage=document.createElement('button');
+  manage.className='chip';manage.style.background='#f4f3f0';manage.style.color='#78716c';
+  manage.title=`Delete or restore ${ctx} categories`;
+  manage.innerHTML=`<svg style="width:10px;height:10px;margin-right:3px" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Manage`;
+  manage.onclick=()=>openCatManager(ctx);
+  wrap.appendChild(manage);
 }
 function saveCategory(){
   const ctx=document.getElementById('cat-ctx').value,name=document.getElementById('inp-cat').value.trim();
   if(!name){fieldError('inp-cat','Enter a name');return;}
-  if(state.categories[ctx].map(c=>c.toLowerCase()).includes(name.toLowerCase())){fieldError('inp-cat','Already exists');return;}
+  const existing=state.categories[ctx].find(c=>c.toLowerCase()===name.toLowerCase());
+  if(existing&&isHiddenCat(ctx,existing)){ // re-adding a deleted category brings it back
+    state.hiddenCategories[ctx]=state.hiddenCategories[ctx].filter(c=>c!==existing);
+    saveState();closeModal('modal-cat');rebuildAll();toast(`"${existing}" restored`);return;
+  }
+  if(existing){fieldError('inp-cat','Already exists');return;}
   state.categories[ctx].push(name);saveState();renderChips(ctx);fillTxnFilterCatOpts();closeModal('modal-cat');toast('Category added');
+}
+
+/* ── Manage categories: delete (hide) and restore ────────────
+   Deleting hides a category from every picker; records that use it keep it, and
+   charts still show it. Its budget cap is removed so it stops counting. */
+let _catMgrCtx='expense';
+function openCatManager(ctx){_catMgrCtx=ctx;renderCatManager();openModal('modal-cat-manage');}
+function catUsage(ctx,cat){
+  const type=ctx==='expense'?'expense':'income';
+  return{
+    txns:state.transactions.filter(t=>t.type===type&&t.category===cat).length,
+    recurring:(state.recurring||[]).filter(r=>(r.type==='income'?'income':'expense')===type&&r.category===cat&&r.active!==false).length
+  };
+}
+function renderCatManager(){
+  const ctx=_catMgrCtx;
+  ['expense','income'].forEach(k=>document.getElementById('catm-tab-'+k).className='ttb'+(k===ctx?(k==='expense'?' ae':' ai'):''));
+  const row=(cat,hidden)=>{
+    const u=catUsage(ctx,cat),col=catCol(ctx,cat);
+    const usage=`${u.txns} record${u.txns===1?'':'s'}`+(u.recurring?` · ${u.recurring} recurring`:'');
+    const btn=hidden
+      ?`<button class="btn-g" style="padding:4px 10px;font-size:.75rem" onclick="restoreCategory(${esc(JSON.stringify(cat))})">Restore</button>`
+      :`<button class="btn-i danger" onclick="confirmDeleteCategory(${esc(JSON.stringify(cat))})" title="Delete ${esc(cat)}" aria-label="Delete ${esc(cat)}">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>`;
+    return`<div class="bud-row" style="${hidden?'opacity:.7':''}">
+      <span style="width:8px;height:8px;border-radius:50%;background:${col.fg};flex-shrink:0;display:inline-block"></span>
+      <span style="font-size:.82rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(cat)}</span>
+      <span style="font-size:.72rem;color:var(--text-muted);flex-shrink:0">${usage}</span>${btn}</div>`;
+  };
+  const active=activeCats(ctx),hidden=(state.hiddenCategories[ctx]||[]);
+  document.getElementById('catm-active').innerHTML=active.length?active.map(c=>row(c,false)).join(''):'<div style="font-size:.78rem;color:var(--text-muted)">No categories</div>';
+  document.getElementById('catm-hidden-wrap').classList.toggle('hidden',!hidden.length);
+  document.getElementById('catm-hidden').innerHTML=hidden.map(c=>row(c,true)).join('');
+}
+function confirmDeleteCategory(cat){
+  const ctx=_catMgrCtx,u=catUsage(ctx,cat);
+  const notes=[];
+  if(u.txns)notes.push(`${u.txns} past record${u.txns===1?'':'s'} keep${u.txns===1?'s':''} this category and still show in charts.`);
+  if(u.recurring)notes.push(`${u.recurring} active recurring entr${u.recurring===1?'y':'ies'} will keep logging under it — edit ${u.recurring===1?'it':'them'} to change that.`);
+  if(ctx==='expense'&&state.categoryBudgets[cat])notes.push(`Its budget of ${fmt(state.categoryBudgets[cat])} will be removed.`);
+  notes.push('You can restore it any time from Manage categories.');
+  prepConfirm(`Delete "${cat}"?`,'Delete category');
+  document.getElementById('confirm-body').textContent=`It will no longer appear when recording or picking a category. `+notes.join(' ');
+  document.getElementById('confirm-ok-btn').onclick=()=>{
+    closeModal('modal-confirm');
+    if(!state.hiddenCategories[ctx].includes(cat))state.hiddenCategories[ctx].push(cat);
+    if(ctx==='expense')delete state.categoryBudgets[cat];
+    cumulativeCatSelection=cumulativeCatSelection.filter(c=>c!==cat);
+    saveState();rebuildAll();renderCatManager();
+    toast(`"${cat}" deleted — Ctrl/Cmd+Z to undo`,4000);
+  };
+  openModal('modal-confirm');
+}
+function restoreCategory(cat){
+  const ctx=_catMgrCtx;
+  state.hiddenCategories[ctx]=state.hiddenCategories[ctx].filter(c=>c!==cat);
+  saveState();rebuildAll();renderCatManager();toast(`"${cat}" restored`);
 }
 
 /* ── Txn toggle ───────────────────────────────────────────── */
@@ -208,13 +279,13 @@ function calculateCumulativeTotal(selectedCats){
   return sumShare(spendExps(selectedCats)); // same rules as the budget cards (see spendExps)
 }
 
-function cumulativeActiveCats(){return cumulativeCatSelection.length?cumulativeCatSelection:(state.categories.expense||[]).slice(0,1);}
+function cumulativeActiveCats(){const a=activeCats('expense'),sel=cumulativeCatSelection.filter(c=>a.includes(c));return sel.length?sel:a.slice(0,1);}
 function renderCumulativeCategoryWidget(){
   const wrap=document.getElementById('cumulative-cat-widget');
   if(!wrap)return;
-  const cats=state.categories.expense||[];
-  const activeCats=cumulativeActiveCats();
-  const total=calculateCumulativeTotal(activeCats);
+  const cats=activeCats('expense');
+  const selCats=cumulativeActiveCats();
+  const total=calculateCumulativeTotal(selCats);
   const scopeLabel=viewMode==='fy'?fyLabel(viewFY):mkLabel(viewMK);
   const scopeText=viewMode==='fy'?'FY total':'Month total';
   wrap.innerHTML=`
@@ -236,8 +307,8 @@ function renderCumulativeCategoryWidget(){
     list.innerHTML='<div style="font-size:.78rem;color:var(--text-muted)">No expense categories available</div>';
     return;
   }
-  cats.forEach((cat,i)=>{
-    const col=cpal(i);
+  cats.forEach(cat=>{
+    const col=catCol('expense',cat);
     const label=document.createElement('label');
     label.className='chip';
     label.style.background=col.bg;
@@ -245,7 +316,7 @@ function renderCumulativeCategoryWidget(){
     label.style.display='inline-flex';
     label.style.alignItems='center';
     label.style.gap='6px';
-    label.innerHTML=`<input type="checkbox" data-cat="${esc(cat)}" ${activeCats.includes(cat)?'checked':''} style="accent-color:${col.fg};margin:0"> <span>${esc(cat)}</span>`;
+    label.innerHTML=`<input type="checkbox" data-cat="${esc(cat)}" ${selCats.includes(cat)?'checked':''} style="accent-color:${col.fg};margin:0"> <span>${esc(cat)}</span>`;
     label.querySelector('input').onchange=()=>{
       cumulativeCatSelection=Array.from(list.querySelectorAll('input[data-cat]:checked')).map(inp=>inp.dataset.cat);
       renderCumulativeCategoryWidget();

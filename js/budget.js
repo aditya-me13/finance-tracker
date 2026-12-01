@@ -92,8 +92,8 @@ function openBudgetModal(){
   ms.innerHTML=Array.from({length:28},(_,i)=>`<option value="${i+1}">${i+1}${ordSuffix(i+1)}${i===0?' (calendar month)':''}</option>`).join('');
   ms.value=String(monthStartDay());
   const list=document.getElementById('cat-bud-modal-list');list.innerHTML='';
-  state.categories.expense.forEach(cat=>{
-    const existing=state.categoryBudgets[cat]||'',ci=state.categories.expense.indexOf(cat),col=cpal(ci>=0?ci:0);
+  activeCats('expense').forEach(cat=>{
+    const existing=state.categoryBudgets[cat]||'',col=catCol('expense',cat);
     const row=document.createElement('div');row.className='bud-row';
     row.innerHTML=`<span style="width:8px;height:8px;border-radius:50%;background:${col.fg};flex-shrink:0;display:inline-block"></span>
       <span style="font-size:.82rem;flex:1">${esc(cat)}</span>

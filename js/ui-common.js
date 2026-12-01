@@ -36,7 +36,7 @@ function doSignUp(){
    Unticked, the session lives in memory only and every launch asks.
    ft-session      {uid,email,at,ver,keep}  the current sign-in on this device
    ft-last-account {email}                  shown as "Continue as …" until "Sign in to a different account" */
-const APP_VERSION='26';   // bump together with CACHE_NAME in sw.js: a new version asks for the password once
+const APP_VERSION='27';   // bump together with CACHE_NAME in sw.js: a new version asks for the password once
 const SESSION_DAYS=15;
 const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};

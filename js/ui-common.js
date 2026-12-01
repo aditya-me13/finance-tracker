@@ -19,7 +19,12 @@ function doSignIn(){
   const pass=document.getElementById('auth-pass').value;
   if(!email||!pass){showAuthErr('Enter email and password');return;}
   document.getElementById('auth-err').style.display='none';
-  _signedInThisLoad=true;withPersistence().then(()=>auth.signInWithEmailAndPassword(email,pass)).catch(e=>{_signedInThisLoad=false;showAuthErr(authMsg(e));});
+  _signedInThisLoad=true;
+  withPersistence().then(()=>auth.signInWithEmailAndPassword(email,pass))
+    // Re-entering the password for an account that is still signed in (this window only asked
+    // because its session check failed) doesn't change the user, so onAuthStateChanged won't fire
+    .then(cred=>{if(cred&&cred.user&&!currentUid)enterApp(cred.user);})
+    .catch(e=>{_signedInThisLoad=false;showAuthErr(authMsg(e));});
 }
 function doSignUp(){
   const email=document.getElementById('auth-email').value.trim();
@@ -32,21 +37,31 @@ function doSignUp(){
 /* ── Sessions ─────────────────────────────────────────────────────────────
    "Keep me signed in" keeps Firebase's sign-in token on this device (never the password) so the app
    opens straight into your data, also offline, but only for a while: the password is asked again
-   SESSION_DAYS after it was last typed, and after every app update (APP_VERSION changes).
-   Unticked, the session lives in memory only and every launch asks.
+   SESSION_DAYS after it was last typed, and when SESSION_EPOCH changes (bump it only when a release
+   must make everyone sign in again; ordinary releases don't). Unticked, every launch asks.
+   A failed check locks only the window that ran it: it never signs Firebase out, because Firebase
+   shares one sign-in across all windows of the app and would throw every open window out.
+   ft-auth-log     last AUTH_LOG_MAX sign-in / sign-out events on this device, for diagnosis
    ft-session      {uid,email,at,ver,keep}  the current sign-in on this device
    ft-last-account {email}                  shown as "Continue as …" until "Sign in to a different account" */
-const APP_VERSION='29';   // bump together with CACHE_NAME in sw.js: a new version asks for the password once
+const APP_VERSION='30';   // bump together with CACHE_NAME in sw.js (recorded in the auth log)
+const SESSION_EPOCH='1';  // bump only when every device must ask for the password again
 const SESSION_DAYS=15;
-const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account';
+const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account',AUTH_LOG_KEY='ft-auth-log',AUTH_LOG_MAX=20;
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
 const lsSet=(k,v)=>{try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 let _keepSignedIn=true,_authNotice='';
+function authLog(ev,detail){
+  const log=Array.isArray(lsGet(AUTH_LOG_KEY))?lsGet(AUTH_LOG_KEY):[];
+  log.push({at:new Date().toISOString(),ev,detail:detail||'',ver:APP_VERSION,page:typeof activeView==='string'?activeView:''});
+  lsSet(AUTH_LOG_KEY,log.slice(-AUTH_LOG_MAX));
+}
 /* Why a stored session can't be used any more ('' = still valid) */
 function sessionProblem(user){
   const s=lsGet(SESSION_KEY);
   if(!s||!s.keep||s.uid!==user.uid)return'Enter your password to continue.';
-  if(s.ver!==APP_VERSION)return'The app was updated — enter your password to continue.';
+  // Sessions from before SESSION_EPOCH existed (they have only .ver) count as the current epoch
+  if(s.epoch!==undefined&&s.epoch!==SESSION_EPOCH)return'The app was updated — enter your password to continue.';
   if(Date.now()-(Number(s.at)||0)>SESSION_DAYS*864e5)return`For your security you're asked for your password every ${SESSION_DAYS} days.`;
   return'';
 }
@@ -76,8 +91,9 @@ function forgetAccount(){
   document.getElementById('auth-email').value='';
   renderAuthGate();
 }
-let _signedInThisLoad=false;
+let _signedInThisLoad=false,_leaving=false,_reloadOnSignIn=false;
 async function leaveSession(forget){
+  _leaving=true;authLog('sign-out',forget?'switch account':'menu');
   try{
     if(_saveTimer&&currentUid&&_cloudReady){clearTimeout(_saveTimer);_saveTimer=null;await pushToCloud();}
   }catch(e){}
@@ -88,33 +104,50 @@ async function leaveSession(forget){
 }
 const doSignOut=()=>leaveSession(false);     // next launch: "Continue as <email>"
 const doSwitchAccount=()=>leaveSession(true); // next launch: empty sign-in form
+function stampSession(user){
+  lsSet(SESSION_KEY,{uid:user.uid,email:user.email||'',at:Date.now(),epoch:SESSION_EPOCH,ver:APP_VERSION,keep:_keepSignedIn});
+  lsSet(LAST_ACCT_KEY,{email:user.email||''});
+}
+function showAuthGate(){
+  currentUid=null;
+  renderAuthGate();
+  document.getElementById('auth-gate').classList.remove('hidden');
+  document.querySelector('.shell').style.display='none';
+}
+let _entered=false;
+async function enterApp(user){
+  if(_reloadOnSignIn===2)return; // already reloading
+  if(_signedInThisLoad){stampSession(user);authLog('sign-in',user.email||'');}
+  // This window was already running and lost its sign-in: start clean rather than booting twice
+  if(_reloadOnSignIn){_reloadOnSignIn=2;location.reload();return;}
+  if(_entered)return;
+  _entered=true;
+  currentUid=user.uid;
+  const me=document.getElementById('acct-menu-email');if(me)me.textContent=user.email||'';
+  document.getElementById('auth-gate').classList.add('hidden');
+  document.querySelector('.shell').style.display='grid';
+  const shell=document.querySelector('.shell');
+  shell.classList.add('loading'); // skeleton shimmer until data has arrived
+  await loadStateFromCloud();
+  boot();
+  shell.classList.remove('loading');
+}
 auth.onAuthStateChanged(async user=>{
   if(user&&!_signedInThisLoad){
-    /* A stored session: use it only while it is still valid */
+    /* A stored session: use it only while it is still valid. If not, ask in this window only. */
     const why=sessionProblem(user);
-    if(why){_authNotice=why;lsSet(SESSION_KEY,null);try{await auth.signOut();}catch(e){}return;}
+    if(why){_authNotice=why;authLog('asked',why);showAuthGate();return;} // the shared session record is left for other windows
   }
-  if(user&&_signedInThisLoad){
-    // Password just typed: start a new session window
-    lsSet(SESSION_KEY,{uid:user.uid,email:user.email||'',at:Date.now(),ver:APP_VERSION,keep:_keepSignedIn});
-    lsSet(LAST_ACCT_KEY,{email:user.email||''});
+  if(user){enterApp(user);return;}
+  if(_leaving)return; // our own sign-out: the page is reloading
+  if(_entered){
+    // Signed out while in use: by another window's sign-out / account switch, or Firebase
+    // rejecting the sign-in token. Say so instead of silently showing the sign-in screen.
+    _authNotice='You were signed out (from another window, or your sign-in expired). Enter your password to continue.';
+    authLog('signed-out','while in use');
+    _reloadOnSignIn=true;_signedInThisLoad=false;
   }
-  if(user){
-    currentUid=user.uid;
-    const me=document.getElementById('acct-menu-email');if(me)me.textContent=user.email||'';
-    document.getElementById('auth-gate').classList.add('hidden');
-    document.querySelector('.shell').style.display='grid';
-    const shell=document.querySelector('.shell');
-    shell.classList.add('loading'); // skeleton shimmer until data has arrived
-    await loadStateFromCloud();
-    boot();
-    shell.classList.remove('loading');
-  }else{
-    currentUid=null;
-    renderAuthGate();
-    document.getElementById('auth-gate').classList.remove('hidden');
-    document.querySelector('.shell').style.display='none';
-  }
+  showAuthGate();
 });
 
 /* ── Date Wheel Picker ────────────────────────────────────── */

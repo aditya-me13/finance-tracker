@@ -1,4 +1,4 @@
-const CACHE_NAME='finance-tracker-v29';
+const CACHE_NAME='finance-tracker-v30';
 const APP_SHELL=[
   './',
   './index.html',
@@ -45,7 +45,8 @@ self.addEventListener('install',e=>{
   e.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache=>Promise.all([
-        cache.addAll(APP_SHELL),
+        // cache:'reload' skips the browser's HTTP cache, so a new version never stores stale files
+        cache.addAll(APP_SHELL.map(u=>new Request(u,{cache:'reload'}))),
         // no-cors: these are loaded by plain <script> tags, so the page accepts opaque copies
         ...CDN_ASSETS.map(u=>fetch(new Request(u,{mode:'no-cors'})).then(r=>cache.put(u,r)).catch(()=>{}))
       ]))
@@ -79,7 +80,9 @@ self.addEventListener('fetch',e=>{
   if(url.origin!==self.location.origin)return;
   e.respondWith(
     caches.match(e.request).then(cached=>{
-      const network=fetch(e.request).then(resp=>{
+      // Revalidate with the server (not the HTTP cache), so the next load really gets the latest copy
+      const fresh=e.request.mode==='navigate'?e.request:new Request(e.request,{cache:'no-cache'});
+      const network=fetch(fresh).then(resp=>{
         if(resp&&resp.status===200){
           const copy=resp.clone();
           caches.open(CACHE_NAME).then(cache=>cache.put(e.request,copy));

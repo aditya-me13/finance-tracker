@@ -441,8 +441,11 @@ function anDrillData(sp){
   return{title:'',sub:'',amt:()=>0,basis:'',txns:[]};
 }
 function openAnDrill(spec){
+  // Clicking the same bar / slice / row again closes the panel
+  if(anDrillSpec&&JSON.stringify(anDrillSpec)===JSON.stringify(spec)){closeAnDrill();return;}
   const fresh=!anDrillSpec;
   anDrillSpec=spec;
+  anDrillApplyWidth();
   renderAnDrill();
   const p=document.getElementById('an-drill');
   p.classList.remove('hidden');
@@ -482,3 +485,38 @@ function renderAnDrill(){
     list.appendChild(row);
   });
 }
+
+/* Resizable width: drag the left edge (or arrow keys on it), double-click to reset; kept per device */
+const AN_DRILL_W_KEY='ft-an-drill-w',AN_DRILL_W_DEF=400,AN_DRILL_W_MIN=300;
+const anDrillMaxW=()=>Math.max(AN_DRILL_W_MIN,Math.min(1000,window.innerWidth-80));
+function anDrillApplyWidth(w){
+  if(w===undefined){w=Number(localStorage.getItem(AN_DRILL_W_KEY))||AN_DRILL_W_DEF;}
+  w=Math.round(Math.max(AN_DRILL_W_MIN,Math.min(anDrillMaxW(),w)));
+  document.getElementById('an-drill').style.setProperty('--an-drill-w',w+'px');
+  const r=document.getElementById('an-drill-resizer');
+  if(r){r.setAttribute('aria-valuenow',w);r.setAttribute('aria-valuemin',AN_DRILL_W_MIN);r.setAttribute('aria-valuemax',anDrillMaxW());}
+  return w;
+}
+function anDrillSaveWidth(w){try{localStorage.setItem(AN_DRILL_W_KEY,String(w));}catch(e){}}
+(function(){
+  const r=document.getElementById('an-drill-resizer');if(!r)return;
+  let dragging=false;
+  r.addEventListener('pointerdown',e=>{
+    dragging=true;r.setPointerCapture(e.pointerId);
+    document.body.classList.add('an-drill-resizing');e.preventDefault();
+  });
+  r.addEventListener('pointermove',e=>{if(dragging)anDrillApplyWidth(window.innerWidth-e.clientX);});
+  const end=e=>{
+    if(!dragging)return;dragging=false;
+    document.body.classList.remove('an-drill-resizing');
+    anDrillSaveWidth(anDrillApplyWidth(window.innerWidth-e.clientX));
+  };
+  r.addEventListener('pointerup',end);r.addEventListener('pointercancel',end);
+  r.addEventListener('dblclick',()=>{anDrillSaveWidth(anDrillApplyWidth(AN_DRILL_W_DEF));});
+  r.addEventListener('keydown',e=>{
+    const cur=Number(r.getAttribute('aria-valuenow'))||AN_DRILL_W_DEF,step=e.shiftKey?80:20;
+    const w=e.key==='ArrowLeft'?cur+step:e.key==='ArrowRight'?cur-step:e.key==='Home'?AN_DRILL_W_DEF:null;
+    if(w===null)return;e.preventDefault();anDrillSaveWidth(anDrillApplyWidth(w));
+  });
+  window.addEventListener('resize',()=>{if(anDrillSpec)anDrillApplyWidth();});
+})();

@@ -696,7 +696,7 @@ async function refreshAllPrices(){
     };
     for(let i=0;i<holdings.length;i+=4)await Promise.all(holdings.slice(i,i+4).map(lookup));
     state.investments.lastPriceRefresh={at:Date.now(),ok,fail,manual};
-    saveState();rebuildAll();
+    saveState({undo:false});rebuildAll();
   }finally{
     if(btn){btn.disabled=false;btn.textContent='↻ Refresh Prices';}
   }

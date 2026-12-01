@@ -36,7 +36,7 @@ function doSignUp(){
    Unticked, the session lives in memory only and every launch asks.
    ft-session      {uid,email,at,ver,keep}  the current sign-in on this device
    ft-last-account {email}                  shown as "Continue as …" until "Sign in to a different account" */
-const APP_VERSION='25';   // bump together with CACHE_NAME in sw.js: a new version asks for the password once
+const APP_VERSION='26';   // bump together with CACHE_NAME in sw.js: a new version asks for the password once
 const SESSION_DAYS=15;
 const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
@@ -312,11 +312,12 @@ function confirmDatePicker(){
 function confirmDelete(id){
   const t=state.transactions.find(x=>x.id===id);
   if(!t)return;
-  if(t.type==='invest'||t.type==='divest'){toast('Manage this from the Investments tab');return;}
+  if((t.type==='invest'&&!isOrphanInvest(t))||t.type==='divest'){toast('Manage this from the Investments tab');return;}
   _pendingDeleteId=id;
   let desc='';
   if(t.type==='expense')desc=`${t.category} — ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   else if(t.type==='income')desc=`${t.category} income — ${fmt(t.amount)} on ${fmtDate(t.date)}`;
+  else if(t.type==='invest')desc=`${t.name||'Investment'} — ${fmt(t.amount)} on ${fmtDate(t.date)} (its holding no longer exists)`;
   else desc=`Transfer of ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   prepConfirm('Delete transaction?','Delete');
   document.getElementById('confirm-body').textContent=`Delete "${desc}"? You can undo this right after.`;

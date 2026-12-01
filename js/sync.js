@@ -92,6 +92,19 @@ function mergeStates(L,Lm,R,Rm,now){
     syncList(L,c).forEach(lx=>{if(lx&&lx.id&&!used.has(lx.id)){used.add(lx.id);take(lx.id,null);}});
     if(syncGet(L,c)!==undefined||syncGet(R,c)!==undefined)syncSet(out,c,res);
   });
+  // A holding and its buy/sell entries are deleted together. If one device edited such an entry
+  // while another deleted the holding, the edit would bring back the entry alone: an orphan that
+  // still moves money but can't be managed. The holding's delete wins for its entries too.
+  const holdIds=new Set(syncList(out,'investments.holdings').map(h=>h&&h.id));
+  const goneHold=id=>id&&!holdIds.has(id)&&meta.tomb['investments.holdings|'+id]!==undefined;
+  if(Array.isArray(out.transactions)&&out.transactions.some(t=>t&&(t.type==='invest'||t.type==='divest')&&goneHold(t.holdingId))){
+    const ts=now||Date.now();
+    out.transactions=out.transactions.filter(t=>{
+      if(!(t&&(t.type==='invest'||t.type==='divest')&&goneHold(t.holdingId)))return true;
+      const k='transactions|'+t.id;delete meta.items[k];meta.tomb[k]=Math.max(meta.tomb[k]||0,ts);
+      return false;
+    });
+  }
   new Set([...syncFieldKeys(L),...syncFieldKeys(R)]).forEach(f=>{
     const lt=Lm.fields[f]||0,rt=Rm.fields[f]||0,lv=syncGet(L,f),rv=syncGet(R,f);
     // Newer side wins; on a tie keep the remote value unless the remote copy doesn't have the field

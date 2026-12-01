@@ -82,7 +82,7 @@ function generateDueRecurring(){
       guard++;
     }
   });
-  if(count>0){saveState();toast(`${count} recurring transaction${count>1?'s':''} auto-logged`);}
+  if(count>0){saveState({undo:false});toast(`${count} recurring transaction${count>1?'s':''} auto-logged`);}
 }
 
 /* ── Credit card auto-debit ───────────────────────────────── */
@@ -120,7 +120,7 @@ function generateDueAutoDebits(){
     }
   });
   if(!changed)return;
-  saveState(); // also persists lastRunDate when nothing was owed, so we don't rescan next time
+  saveState({undo:false}); // also persists lastRunDate when nothing was owed, so we don't rescan next time
   if(count>0){
     const bal=computeBal();
     overdrawn=state.cards.some(c=>c.autoDebit&&c.autoDebit.enabled&&(bal.bk[c.autoDebit.bankId]||0)<0);

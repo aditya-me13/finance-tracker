@@ -707,7 +707,7 @@ async function refreshAllPrices(){
     // A refresh always fetches fresh prices (the short lookup cache is cleared first).
     // Results are applied by id at the end: a sync merge during the fetches replaces the
     // state objects, and writes to the old ones would be lost.
-    const keyOf=h=>{const src=holdPriceSource(h);return src==='mf'?'mf:'+String(h.schemeCode).trim():src==='stock'?'stock:'+String(h.symbol).trim().toUpperCase():'';};
+    const keyOf=h=>holdPriceSource(h)?invGroupKey(h):''; // same grouping as the Combined tab
     const groups=new Map(); // key -> {src, code, ids}
     holdings.forEach(h=>{
       const k=keyOf(h);
@@ -891,10 +891,9 @@ function renderInvestments(){
         </div>
       </div>
       <div class="tg inv-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="${ui.tab==='holdings'}" class="tp${ui.tab==='holdings'?' active':''}" onclick="setInvAccTab('${a.id}','holdings')">Holdings</button>
-        <button type="button" role="tab" aria-selected="${ui.tab==='calendar'}" class="tp${ui.tab==='calendar'?' active':''}" onclick="setInvAccTab('${a.id}','calendar')">Purchase Calendar</button>
+        ${INV_ACC_TABS.map(([k,label])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}" class="tp${ui.tab===k?' active':''}" onclick="setInvAccTab('${a.id}','${k}')">${label}</button>`).join('')}
       </div>
-      <div id="inv-acc-body-${a.id}">${ui.tab==='calendar'?invCalendarHtml(a.id):invHoldingsTableHtml(accHoldings)}</div>
+      <div id="inv-acc-body-${a.id}">${invAccBodyHtml(a.id)}</div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button class="sb-add" style="width:auto;height:auto;padding:5px 10px;border-radius:7px;display:inline-flex;gap:5px;align-items:center;border-style:dashed" onclick="quickTransferIn('${a.id}')">
           <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
@@ -916,15 +915,35 @@ const holdTypeBadge=h=>{
   return`<span class="badge-sm" style="background:${t[1]};color:${t[2]}">${t[0]}</span>`;
 };
 const fmtUnits=n=>Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:3});
+const invGcol=v=>v>=0?'#166534':'#ef4444',invSgn=v=>v>=0?'+':'';
+const invIcon=d=>`<svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+/* One holding's table row (Holdings tab, and the purchases inside an open Combined group).
+   extraCell: an extra cell inserted before the actions (the Combined table's XIRR column). */
+function invHoldRowHtml(h,m,cls,extraCell=''){
+  const code=h.symbol?esc(h.symbol):h.schemeCode?'#'+esc(h.schemeCode):'';
+  const when=h.date?`${h.sipSeries?`SIP · ${h.durationMonths||'?'} mo · latest`:'Bought'} ${fmtDate(h.date)}`:'';
+  return`<tr${cls?` class="${cls}"`:''}>
+        <td class="inv-hold-cell"><div class="inv-hold-name" title="${esc(h.name)}">${esc(h.name)}</div>
+          <div class="inv-sub">${holdTypeBadge(h)}${code?`<span>${code}</span>`:''}${when?`<span>${when}</span>`:''}</div></td>
+        <td class="r num">${fmtUnits(h.units)}</td>
+        <td class="r num">${fmt(h.buyPrice)}</td>
+        <td class="r num">${fmt(h.nav||h.buyPrice)}<div class="inv-sub r">${priceStatusHtml(h)}</div></td>
+        <td class="r num">${fmt(m.invested)}</td>
+        <td class="r num"><b>${fmt(m.currentValue)}</b></td>
+        <td class="r num" style="color:${invGcol(m.gain)}">${invSgn(m.gain)}${fmt(m.gain)}<div class="inv-sub r" style="color:${invGcol(m.gain)}">${invSgn(m.gainPct)}${m.gainPct.toFixed(2)}%</div></td>
+        ${extraCell}<td class="r inv-act">
+          ${h.units>0?`<button class="btn-i" onclick="openInvSellModal('${h.id}')" title="Sell">${invIcon('M17 7L7 17M7 17h10M7 17V7')}</button>`:''}
+          <button class="btn-i" onclick="openInvHoldModal(null,'${h.id}')" title="Edit">${invIcon('M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z')}</button>
+          <button class="btn-i danger" onclick="confirmDeleteInvHolding('${h.id}')" title="Delete">${invIcon('M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16')}</button>
+        </td></tr>`;
+}
 function invHoldingsTableHtml(accHoldings){
   if(!accHoldings.length)return`<div style="font-size:.78rem;color:var(--text-muted);padding:10px 4px">No holdings yet</div>`;
   // Newest purchase first (SIPs use their latest installment date); undated holdings go last,
   // ties broken by current value
   const rows=accHoldings.map(h=>({h,m:holdMetrics(h)})).sort((x,y)=>(y.h.date||'').localeCompare(x.h.date||'')||y.m.currentValue-x.m.currentValue);
   const inv=rows.reduce((s,r)=>s+r.m.invested,0),cur=rows.reduce((s,r)=>s+r.m.currentValue,0),g=cur-inv,gp=inv>0?g/inv*100:0;
-  const gcol=v=>v>=0?'#166534':'#ef4444',sgn=v=>v>=0?'+':'';
   let _stripe=0;
-  const icon=(d)=>`<svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
   return`<div class="inv-tbl-wrap"><table class="inv-tbl">
     <thead><tr><th>Holding</th><th class="r">Units</th><th class="r">Avg buy</th><th class="r">Current price</th><th class="r">Invested</th><th class="r">Current value</th><th class="r">Gain / Loss</th><th class="r" aria-label="Actions"></th></tr></thead>
     <tbody>${rows.map(({h,m},i)=>{
@@ -934,44 +953,126 @@ function invHoldingsTableHtml(accHoldings){
       if(newMonth)_stripe=0;else _stripe++;
       const n=rows.filter(r=>(r.h.date||'').slice(0,7)===mk).length;
       const sep=newMonth?`<tr class="inv-month-sep"><td colspan="8"><span>${mk?`${MONTH_NAMES[Number(mk.slice(5,7))-1]} ${mk.slice(0,4)}`:'No purchase date'}<i>${n} holding${n===1?'':'s'}</i></span></td></tr>`:'';
-      const code=h.symbol?esc(h.symbol):h.schemeCode?'#'+esc(h.schemeCode):'';
-      const when=h.date?`${h.sipSeries?`SIP · ${h.durationMonths||'?'} mo · latest`:'Bought'} ${fmtDate(h.date)}`:'';
-      return`${sep}<tr${_stripe%2?' class="alt"':''}>
-        <td class="inv-hold-cell"><div class="inv-hold-name" title="${esc(h.name)}">${esc(h.name)}</div>
-          <div class="inv-sub">${holdTypeBadge(h)}${code?`<span>${code}</span>`:''}${when?`<span>${when}</span>`:''}</div></td>
-        <td class="r num">${fmtUnits(h.units)}</td>
-        <td class="r num">${fmt(h.buyPrice)}</td>
-        <td class="r num">${fmt(h.nav||h.buyPrice)}<div class="inv-sub r">${priceStatusHtml(h)}</div></td>
-        <td class="r num">${fmt(m.invested)}</td>
-        <td class="r num"><b>${fmt(m.currentValue)}</b></td>
-        <td class="r num" style="color:${gcol(m.gain)}">${sgn(m.gain)}${fmt(m.gain)}<div class="inv-sub r" style="color:${gcol(m.gain)}">${sgn(m.gainPct)}${m.gainPct.toFixed(2)}%</div></td>
-        <td class="r inv-act">
-          ${h.units>0?`<button class="btn-i" onclick="openInvSellModal('${h.id}')" title="Sell">${icon('M17 7L7 17M7 17h10M7 17V7')}</button>`:''}
-          <button class="btn-i" onclick="openInvHoldModal(null,'${h.id}')" title="Edit">${icon('M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z')}</button>
-          <button class="btn-i danger" onclick="confirmDeleteInvHolding('${h.id}')" title="Delete">${icon('M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16')}</button>
-        </td></tr>`;}).join('')}</tbody>
+      return sep+invHoldRowHtml(h,m,_stripe%2?'alt':'');}).join('')}</tbody>
     <tfoot><tr><td>Total · ${rows.length} holding${rows.length===1?'':'s'}</td><td></td><td></td><td></td>
       <td class="r num">${fmt(inv)}</td><td class="r num">${fmt(cur)}</td>
-      <td class="r num" style="color:${gcol(g)}">${sgn(g)}${fmt(g)}<div class="inv-sub r" style="color:${gcol(g)}">${sgn(gp)}${gp.toFixed(2)}%</div></td><td></td></tr></tfoot>
+      <td class="r num" style="color:${invGcol(g)}">${invSgn(g)}${fmt(g)}<div class="inv-sub r" style="color:${invGcol(g)}">${invSgn(gp)}${gp.toFixed(2)}%</div></td><td></td></tr></tfoot>
   </table></div>`;
+}
+
+/* ── Combined view: one row per fund / stock ──────────────────
+   SIP installments and repeat buys are separate holdings; here they are grouped by scheme code
+   or symbol (by name for manual holdings), sorted A→Z, collapsed until clicked. Return is shown
+   as total % (gain ÷ invested, as in Holdings) and XIRR, which accounts for when each buy was made. */
+const XIRR_MIN_DAYS=30;
+function invGroupKey(h){
+  const src=holdPriceSource(h);
+  if(src==='mf')return'mf:'+String(h.schemeCode).trim();
+  if(src==='stock')return'stock:'+String(h.symbol).trim().toUpperCase();
+  return'name:'+String(h.name||'').trim().toLowerCase();
+}
+/* Cash flows of a set of holdings for XIRR: buys negative, sales positive, current value today */
+function invFlows(holds){
+  const ids=new Set(holds.map(h=>h.id)),flows=[];
+  const withTxn=new Set();
+  state.transactions.forEach(t=>{
+    if(!ids.has(t.holdingId))return;
+    if(t.type==='invest'){flows.push({date:t.date,amount:-(Number(t.amount)||0)});withTxn.add(t.holdingId);}
+    else if(t.type==='divest')flows.push({date:t.date,amount:Number(t.amount)||0});
+  });
+  // Holdings without a buy entry (older data): use their own date and cost
+  holds.forEach(h=>{if(!withTxn.has(h.id)&&h.date)flows.push({date:h.date,amount:-holdMetrics(h).invested});});
+  const cur=holds.reduce((s,h)=>s+holdMetrics(h).currentValue,0);
+  if(cur>0)flows.push({date:today(),amount:cur});
+  return flows;
+}
+function invXirrCell(flows){
+  const buys=flows.filter(f=>f.amount<0).map(f=>f.date).sort();
+  const days=buys.length?(Date.parse(today())-Date.parse(buys[0]))/864e5:0;
+  if(!buys.length||days<XIRR_MIN_DAYS)return`<td class="r num" title="Too recent for a yearly rate (needs ${XIRR_MIN_DAYS}+ days since the first purchase)" style="color:var(--text-muted)">—</td>`;
+  const r=xirr(flows);
+  if(r===null)return`<td class="r num" title="Could not be calculated for these cash flows" style="color:var(--text-muted)">—</td>`;
+  const pct=r*100;
+  return`<td class="r num" style="color:${invGcol(pct)}" title="Yearly return that accounts for when each purchase was made">${invSgn(pct)}${pct.toFixed(2)}%<div class="inv-sub r">p.a.</div></td>`;
+}
+function invGroups(accHoldings){
+  const map=new Map();
+  accHoldings.forEach(h=>{const k=invGroupKey(h);if(!map.has(k))map.set(k,[]);map.get(k).push(h);});
+  return[...map].map(([key,holds])=>{
+    holds.sort((a,b)=>(b.date||'').localeCompare(a.date||''));  // newest purchase first
+    const ms=holds.map(holdMetrics);
+    const invested=ms.reduce((s,m)=>s+m.invested,0),currentValue=ms.reduce((s,m)=>s+m.currentValue,0);
+    const units=holds.reduce((s,h)=>s+(Number(h.units)||0),0),gain=currentValue-invested;
+    const priced=holds.filter(h=>h.priceUpdatedAt).sort((a,b)=>b.priceUpdatedAt-a.priceUpdatedAt)[0]||holds[0];
+    const dates=holds.map(h=>h.date).filter(Boolean).sort();
+    return{key,holds,name:String(holds[0].name||'Holding').trim(),invested,currentValue,units,gain,gainPct:invested>0?gain/invested*100:0,
+      price:Number(priced.nav)||Number(priced.buyPrice)||0,priced,first:dates[0],last:dates[dates.length-1]};
+  }).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
+}
+function invCombinedHtml(accId){
+  const accHoldings=state.investments.holdings.filter(h=>h.accountId===accId);
+  if(!accHoldings.length)return`<div style="font-size:.78rem;color:var(--text-muted);padding:10px 4px">No holdings yet</div>`;
+  const ui=invAccUI(accId),groups=invGroups(accHoldings);
+  const inv=groups.reduce((s,g)=>s+g.invested,0),cur=groups.reduce((s,g)=>s+g.currentValue,0),g=cur-inv,gp=inv>0?g/inv*100:0;
+  const body=groups.map((gr,gi)=>{
+    const open=!!ui.open[gr.key],h=gr.holds[0];
+    const code=h.symbol?esc(h.symbol):h.schemeCode?'#'+esc(h.schemeCode):'';
+    const n=gr.holds.length;
+    const span=gr.first?(gr.first===gr.last?fmtDate(gr.first):`${fmtDate(gr.first)} → ${fmtDate(gr.last)}`):'';
+    const keyArg=esc(JSON.stringify(gr.key));
+    const row=`<tr class="inv-grp-row${open?' open':''}${gi%2?' alt':''}" onclick="toggleInvGroup('${accId}',${keyArg})">
+        <td class="inv-hold-cell"><div class="inv-grp-name">
+            <button type="button" class="inv-grp-chev" aria-expanded="${open}" aria-label="${open?'Hide':'Show'} purchases of ${esc(gr.name)}" onclick="event.stopPropagation();toggleInvGroup('${accId}',${keyArg})">›</button>
+            <span class="inv-hold-name" title="${esc(gr.name)}">${esc(gr.name)}</span></div>
+          <div class="inv-sub">${holdTypeBadge(h)}${code?`<span>${code}</span>`:''}<span>${n} purchase${n===1?'':'s'}</span>${span?`<span>${span}</span>`:''}</div></td>
+        <td class="r num">${fmtUnits(gr.units)}</td>
+        <td class="r num">${fmt(gr.units>0?gr.invested/gr.units:0)}</td>
+        <td class="r num">${fmt(gr.price)}<div class="inv-sub r">${priceStatusHtml(gr.priced)}</div></td>
+        <td class="r num">${fmt(gr.invested)}</td>
+        <td class="r num"><b>${fmt(gr.currentValue)}</b></td>
+        <td class="r num" style="color:${invGcol(gr.gain)}">${invSgn(gr.gain)}${fmt(gr.gain)}<div class="inv-sub r" style="color:${invGcol(gr.gain)}">${invSgn(gr.gainPct)}${gr.gainPct.toFixed(2)}%</div></td>
+        ${invXirrCell(invFlows(gr.holds))}<td></td></tr>`;
+    const kids=open?gr.holds.map(x=>invHoldRowHtml(x,holdMetrics(x),'inv-grp-child',invXirrCell(invFlows([x])))).join(''):'';
+    return row+kids;
+  }).join('');
+  return`<div class="inv-tbl-wrap"><table class="inv-tbl inv-combined">
+    <thead><tr><th>Fund / stock</th><th class="r">Units</th><th class="r">Avg buy</th><th class="r">Current price</th><th class="r">Invested</th><th class="r">Current value</th><th class="r">Gain / Loss</th><th class="r" title="Yearly return that accounts for when each purchase was made">XIRR</th><th class="r" aria-label="Actions"></th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot><tr><td>Total · ${groups.length} fund${groups.length===1?'':'s'} / stock${groups.length===1?'':'s'}</td><td></td><td></td><td></td>
+      <td class="r num">${fmt(inv)}</td><td class="r num">${fmt(cur)}</td>
+      <td class="r num" style="color:${invGcol(g)}">${invSgn(g)}${fmt(g)}<div class="inv-sub r" style="color:${invGcol(g)}">${invSgn(gp)}${gp.toFixed(2)}%</div></td>
+      ${invXirrCell(invFlows(accHoldings))}<td></td></tr></tfoot>
+  </table></div>`;
+}
+function toggleInvGroup(accId,key){
+  const ui=invAccUI(accId);
+  if(ui.open[key])delete ui.open[key];else ui.open[key]=true;
+  rerenderInvAccBody(accId);
 }
 
 /* ── Purchase calendar (per account) ──────────────────────────
    'month'   : a Mon–Sun month grid of the account's buys and sells
    'pattern' : days 1–31 across all months, to see which day each SIP / stock buy usually lands on */
+const INV_ACC_TABS=[['combined','Combined'],['holdings','Holdings'],['calendar','Purchase Calendar']];
 function invAccUI(id){
-  if(!invAccUIState[id])invAccUIState[id]={tab:'holdings',mk:today().slice(0,7),cal:'month'};
+  if(!invAccUIState[id])invAccUIState[id]={tab:'combined',mk:today().slice(0,7),cal:'month',open:{}};
+  if(!invAccUIState[id].open)invAccUIState[id].open={};
   return invAccUIState[id];
+}
+function invAccBodyHtml(id){
+  const tab=invAccUI(id).tab;
+  if(tab==='calendar')return invCalendarHtml(id);
+  if(tab==='holdings')return invHoldingsTableHtml(state.investments.holdings.filter(h=>h.accountId===id));
+  return invCombinedHtml(id);
 }
 function rerenderInvAccBody(id){
   const el=document.getElementById('inv-acc-body-'+id);if(!el)return;
-  const ui=invAccUI(id);
-  el.innerHTML=ui.tab==='calendar'?invCalendarHtml(id):invHoldingsTableHtml(state.investments.holdings.filter(h=>h.accountId===id));
+  el.innerHTML=invAccBodyHtml(id);
 }
 function setInvAccTab(id,tab){
   invAccUI(id).tab=tab;
   const el=document.getElementById('inv-acc-body-'+id);
-  el?.previousElementSibling?.querySelectorAll('.tp').forEach((b,i)=>{const on=(i===0)===(tab==='holdings');b.classList.toggle('active',on);b.setAttribute('aria-selected',on);});
+  el?.previousElementSibling?.querySelectorAll('.tp[data-tab]').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('active',on);b.setAttribute('aria-selected',on);});
   rerenderInvAccBody(id);
 }
 function setInvCalMode(id,mode){invAccUI(id).cal=mode;rerenderInvAccBody(id);}

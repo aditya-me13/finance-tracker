@@ -199,7 +199,20 @@ html.dark{filter:invert(1) hue-rotate(180deg)}
 .inv-sub{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin-top:3px;font-size:.68rem;color:var(--text-muted);font-family:'DM Sans',sans-serif;font-weight:500}
 .inv-sub.r{justify-content:flex-end}
 .inv-act{white-space:nowrap}.inv-act .btn-i{display:inline-flex}
-.inv-tabs{margin-bottom:10px;max-width:340px}
+/* Combined tab: one collapsible row per fund / stock, its purchases indented underneath.
+   Purchase rows use #F3F2EF, which shows as #0E0D0A in dark mode (html.dark inverts the page). */
+.inv-combined{min-width:760px}
+.inv-tbl tr.inv-grp-row{cursor:pointer}
+.inv-grp-name{display:flex;align-items:center;gap:6px;min-width:0}
+.inv-grp-chev{flex-shrink:0;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:5px;background:#f4f3f0;color:#57534e;font-size:.95rem;line-height:1;cursor:pointer;transition:transform .15s,background-color .15s}
+.inv-grp-chev:hover{background:#e7e5e4}
+.inv-grp-row.open .inv-grp-chev{transform:rotate(90deg)}
+.inv-grp-row.open td{border-bottom-color:#e7e5e4}
+.inv-tbl tr.inv-grp-child td{background:#F3F2EF;font-size:.75rem}
+.inv-tbl tr.inv-grp-child td:first-child{padding-left:34px;background:#F3F2EF;box-shadow:inset 3px 0 0 #c7d2fe}
+.inv-tbl tr.inv-grp-child .inv-hold-name{font-weight:500;font-size:.78rem}
+.inv-tbl tbody tr.inv-grp-child:hover td{background:#ecebe9}
+.inv-tabs{margin-bottom:10px;max-width:440px}
 /* Price fetch status */
 .px-st{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:600;white-space:nowrap}
 .px-st::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}

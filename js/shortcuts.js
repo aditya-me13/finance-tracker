@@ -16,7 +16,7 @@ function closeTopModal(){
 document.addEventListener('keydown',e=>{
   // Escape always closes the top-most open modal, regardless of focus context
   if(e.key==='Escape'){
-    if(closeTopModal())e.preventDefault();
+    if(closeTopModal()||(typeof closeAnDrill==='function'&&closeAnDrill()))e.preventDefault();
     return;
   }
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==='b'||e.key==='B')){

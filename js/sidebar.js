@@ -9,11 +9,12 @@ function renderDueThisMonthWidget(bal){
       items.push({kind:'Credit Card',name:c.name,label:`Overdue by ${di.overdueDays}d (was due ${fmtDate(di.lastDue)})`,status:'overdue',amount:di.overdue,due:new Date(di.lastDue+'T00:00:00')});
       return;
     }
-    if(di.outstanding<=0.004)return; // nothing owed on this card
+    const billAmt=cardBillDay(c)?di.billed:di.outstanding; // with a billing day, only the bill is due
+    if(billAmt<=0.004)return; // nothing owed on this bill
     if(ds&&(ds.status==='urgent'||ds.status==='soon')){
       const auto=c.autoDebit&&c.autoDebit.enabled&&state.banks.some(b=>b.id===c.autoDebit.bankId);
       const label=auto?`Auto-debit ${ds.diffDays===0?'today':`in ${ds.diffDays}d`}`:ds.label;
-      items.push({kind:'Credit Card',name:c.name,label,status:auto?'soon':ds.status,amount:di.outstanding,due:ds.due});
+      items.push({kind:'Credit Card',name:c.name,label,status:auto?'soon':ds.status,amount:billAmt,due:ds.due});
     }
   });
   state.loans.forEach(l=>{
@@ -133,17 +134,20 @@ function renderSidebar(){
       const ad=c.autoDebit,ab=ad&&ad.enabled?state.banks.find(b=>b.id===ad.bankId):null;
       // One short status, plain text; colour only when it needs attention
       let st='',stCls='',stTip='';
+      const hasBill=cardBillDay(c)>0;
+      const billTip=hasBill?`Bill of ${fmtDate(di.stmt)}: ${fmt(di.billed)} to pay · Unbilled (next bill): ${fmt(di.unbilled)}`:'';
       if(isOverdue){st=`Overdue ${di.overdueDays}d`;stCls='bad';stTip=`${fmt(di.overdue)} unpaid from the bill due ${fmtDate(di.lastDue)}`;}
       else if(due<=0.004&&ds){st='No dues';}
-      else if(ad&&ad.enabled&&ab){st='Auto Debit On';stTip=`Auto-debit on the ${ad.day}${ordSuffix(ad.day)} from ${ab.name}`;}
-      else if(ds){st=ds.label;stCls=ds.status==='urgent'?'bad':ds.status==='soon'?'warn':'';}
+      else if(hasBill&&di.billed<=0.004&&ds){st='Bill paid';stTip=billTip;}
+      else if(ad&&ad.enabled&&ab){st='Auto Debit On';stTip=`Auto-debit on the ${ad.day}${ordSuffix(ad.day)} from ${ab.name}`+(billTip?' · '+billTip:'');}
+      else if(ds){st=ds.label;stCls=ds.status==='urgent'?'bad':ds.status==='soon'?'warn':'';stTip=billTip;}
       const rupees=n=>'₹'+Math.round(n).toLocaleString('en-IN');
       const barCls=pct>80?'bad':pct>50?'warn':'';
       return`<div class="sb-item cc-row">
         <div class="cc-top">
           <span class="sb-dot" style="background:${CDOTS[i%CDOTS.length]};margin-top:0"></span>
           <span class="sb-name" title="${esc(c.name)}">${esc(c.name)}</span>
-          <span class="sb-amt${due>0?' neg':''}" title="Outstanding">${fmt(due)}</span>
+          <span class="sb-amt${due>0?' neg':''}" title="${esc(hasBill?'Outstanding · '+billTip:'Outstanding')}">${fmt(due)}</span>
           <button class="btn-i" onclick="openEditModal('cc','${c.id}')" title="Edit card"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
           <button class="btn-i danger" onclick="confirmDeleteAccount('cc','${c.id}')" title="Delete card"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
         </div>
@@ -163,8 +167,7 @@ function renderSplitwiseWidget(){
   const sec=document.getElementById('sb-splitwise-sec'),body=document.getElementById('sb-splitwise-body');
   if(!sec||!body)return;
   const{owed,fronted,paid,received,net,pending}=computeSplitwiseBalance();
-  if(pending<=0.004){sec.style.display='none';return;}
-  sec.style.display='block';
+  sec.style.display='block'; // always shown, so an amount you owe can be added any time
   const netLabel=net>0.004?`You're owed ${fmt(net)}`:net<-0.004?`You owe ${fmt(-net)}`:'All settled up';
   const netColor=net>0.004?'#166534':net<-0.004?'#ef4444':'#78716c';
   setFoldSum('split',net>0.004?'+'+fmt(net):net<-0.004?'−'+fmt(-net):'Settled',net>0.004?'pos':net<-0.004?'neg':'');
@@ -173,10 +176,42 @@ function renderSplitwiseWidget(){
       <div class="num" style="font-size:.93rem;font-weight:600;color:${netColor}">${netLabel}</div>
       <div style="font-size:.68rem;color:var(--text-muted);margin-top:2px">Fronted: ${fmt(fronted)} &middot; Owed: ${fmt(owed)}</div>
       <div style="display:flex;gap:6px;margin-top:8px">
-        <button class="btn-g" style="flex:1;padding:6px 0;font-size:.78rem" onclick="openSplitPayModal()">Record Payment</button>
-        <button class="btn-g" style="flex:1;padding:6px 0;font-size:.78rem" onclick="openSettleModal()">Settle Up</button>
+        <button class="btn-g" style="flex:1;padding:6px 0;font-size:.78rem" onclick="openSplitOweModal()" title="Add an amount you owe roommates">I Owe</button>
+        ${pending>0.004?`<button class="btn-g" style="flex:1;padding:6px 0;font-size:.78rem" onclick="openSplitPayModal()">Record Payment</button>
+        <button class="btn-g" style="flex:1;padding:6px 0;font-size:.78rem" onclick="openSettleModal()">Settle Up</button>`:''}
       </div>
     </div>`;
+}
+
+/* ── Add an amount you owe (a roommate paid; only your part is recorded) ── */
+function updateSplitOweSummary(){
+  const{net}=computeSplitwiseBalance();
+  const amt=parseFloat(document.getElementById('so-amt').value)||0;
+  document.getElementById('so-summary').innerHTML=amt>0?`After this: ${netLine(net-amt)}`:'Current net: '+netLine(net);
+}
+function openSplitOweModal(){
+  document.getElementById('so-amt').value='';
+  document.getElementById('so-note').value='';
+  setDateVal('so-date',today());
+  const cats=state.categories.expense.filter(c=>c!=='Settlement');
+  const sel=document.getElementById('so-cat');
+  sel.innerHTML=cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if(cats.includes('Food'))sel.value='Food';
+  updateSplitOweSummary();
+  openModal('modal-splitowe');
+}
+function confirmSplitOwe(){
+  const amt=Math.round(parseFloat(document.getElementById('so-amt').value)*100)/100;
+  if(!(amt>0)){fieldError('so-amt','Enter the amount you owe');return;}
+  const date=document.getElementById('so-date').value;
+  if(!date){fieldError('so-date','Select a date');return;}
+  const category=document.getElementById('so-cat').value;
+  if(!category){fieldError('so-cat','Select a category');return;}
+  const note=document.getElementById('so-note').value.trim();
+  /* Same shape as a "someone else paid" split expense where the whole amount is your share */
+  state.transactions.push({id:uid(),date,type:'expense',amount:amt,acType:'shared',acId:null,category,desc:note||'Owed to roommates',myShare:amt,shared:true,sharedMode:'owed',settled:false,tags:[]});
+  saveState();closeModal('modal-splitowe');rebuildAll();
+  toast(`Added ${fmt(amt)} you owe`);
 }
 
 function fillSettleAccOpts(selId){
@@ -324,7 +359,7 @@ function _fillAutoDebitForm(ad){
 
 function openAddModal(type){
   _editAcType=null; _editAcId=null;
-  ['ac-name','ac-bal','ac-lim','ac-due','ac-dueday','ac-reminddays'].forEach(id=>document.getElementById(id).value='');
+  ['ac-name','ac-bal','ac-lim','ac-due','ac-dueday','ac-billday','ac-reminddays'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('ac-include-nw').checked=true;
   _fillAutoDebitForm(null);
   _configModal(type, false);
@@ -333,7 +368,7 @@ function openAddModal(type){
 
 function openEditModal(type, id){
   _editAcType=type; _editAcId=id;
-  ['ac-name','ac-bal','ac-lim','ac-due','ac-dueday','ac-reminddays'].forEach(el=>document.getElementById(el).value='');
+  ['ac-name','ac-bal','ac-lim','ac-due','ac-dueday','ac-billday','ac-reminddays'].forEach(el=>document.getElementById(el).value='');
   document.getElementById('ac-include-nw').checked=true;
   _fillAutoDebitForm(null);
   _configModal(type, true);
@@ -350,6 +385,7 @@ function openEditModal(type, id){
     document.getElementById('ac-lim').value=c.limit||'';
     document.getElementById('ac-due').value=c.startDue||'';
     document.getElementById('ac-dueday').value=c.dueDay||'';
+    document.getElementById('ac-billday').value=c.billDay||'';
     document.getElementById('ac-reminddays').value=c.remindDays||'';
     _fillAutoDebitForm(c.autoDebit);
   } else if(type==='cash'){
@@ -374,7 +410,7 @@ function saveAccount(){
       state.banks.push({id:uid(),name,startBalance:bal,includeInNetWorth});
     }
   } else if(type==='cc'){
-    const obj={name,limit:Number(document.getElementById('ac-lim').value)||0,startDue:Number(document.getElementById('ac-due').value)||0,dueDay:Number(document.getElementById('ac-dueday').value)||0,remindDays:Number(document.getElementById('ac-reminddays').value)||5};
+    const obj={name,limit:Number(document.getElementById('ac-lim').value)||0,startDue:Number(document.getElementById('ac-due').value)||0,dueDay:Number(document.getElementById('ac-dueday').value)||0,billDay:Math.floor(Number(document.getElementById('ac-billday').value))||0,remindDays:Number(document.getElementById('ac-reminddays').value)||5};
     const prev=isEdit?state.cards.find(x=>x.id===_editAcId):null;
     const prevAd=(prev&&prev.autoDebit)||{};
     const adOn=document.getElementById('ac-ad-on').checked;
@@ -382,6 +418,8 @@ function saveAccount(){
     const adDay=Math.floor(Number(document.getElementById('ac-ad-day').value))||obj.dueDay;
     const adMode=document.getElementById('ac-ad-mode').value==='fixed'?'fixed':'total';
     const adFixed=Number(document.getElementById('ac-ad-fixed').value)||0;
+    if(obj.billDay&&(obj.billDay<1||obj.billDay>31)){fieldError('ac-billday','Enter a billing day between 1 and 31');return;}
+    if(obj.billDay&&obj.dueDay&&obj.billDay===obj.dueDay){fieldError('ac-billday','The billing day must differ from the due day');return;}
     if(adOn){
       if(!state.banks.some(b=>b.id===adBank)){fieldError('ac-ad-bank','Choose a bank account for auto-debit');return;}
       if(adDay<1||adDay>31){fieldError('ac-ad-day','Enter an auto-debit day between 1 and 31');return;}

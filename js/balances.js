@@ -101,27 +101,64 @@ function cardPaymentsBetween(cardId,afterStr,toStr){
   }
   return paid;
 }
+/* ── Billing cycle ───────────────────────────────────────────
+   A card's bill (statement) is generated on its billing day. The bill paid on a due / auto-debit
+   date is what was outstanding at the end of the billing date before it, less payments made since.
+   Spends after the billing date belong to the next bill. Cards with no billing day fall back to
+   the old rule: the bill is the outstanding at the end of the payment date itself. */
+const cardBillDay=c=>{const d=Math.floor(Number(c&&c.billDay));return d>=1&&d<=31?d:0;};
+function dayInMonthStr(y,m,day){const d=new Date(y,m,1);return dateToStr(new Date(d.getFullYear(),d.getMonth(),Math.min(day,daysInMonth(d.getFullYear(),d.getMonth()))));}
+/* The billing date whose bill is paid on dateStr: the latest billing date on or before it. */
+function cardStatementDate(c,dateStr){
+  const bd=cardBillDay(c);
+  if(!bd)return dateStr;
+  const d=new Date(dateStr+'T00:00:00');
+  let s=dayInMonthStr(d.getFullYear(),d.getMonth(),bd);
+  if(s>dateStr)s=dayInMonthStr(d.getFullYear(),d.getMonth()-1,bd);
+  return s;
+}
+/* Bill still unpaid as of asOfStr for the bill generated on stmtStr, never more than the card's
+   outstanding at that time. */
+function cardBillUnpaid(c,stmtStr,asOfStr){
+  const billed=cardDueAsOf(c.id,stmtStr);
+  const left=billed-cardPaymentsBetween(c.id,stmtStr,asOfStr);
+  return Math.max(0,Math.min(left,cardDueAsOf(c.id,asOfStr)));
+}
+/* Amount to pay on a due / auto-debit date dateStr. */
+function cardBillDueOn(c,dateStr){return cardBillUnpaid(c,cardStatementDate(c,dateStr),dateStr);}
+/* Latest billing date on or before today, or null when the card has no billing day. */
+function cardLastStatement(c){return cardBillDay(c)?cardStatementDate(c,today()):null;}
+
 /* Full due picture for a card.
-   The bill on a due date is the card's outstanding at the end of that day (the same rule
-   "Auto-debit: full outstanding" uses). It is overdue when, after the due date has passed,
-   payments made since then have not cleared it. New spends after the due date belong to
-   the next bill, so they never make a card overdue.
-   Returns { ds: upcoming due status | null, outstanding, overdue, overdueDays, lastDue } */
+   The bill on a due date is the outstanding at the end of its billing date (or of the due date when
+   no billing day is set). It is overdue when, after the due date has passed, payments made since
+   the bill was generated have not cleared it. Spends after the billing date belong to the next
+   bill, so they never make a card overdue.
+   Returns { ds: upcoming due status | null, outstanding, overdue, overdueDays, lastDue,
+             billed: unpaid amount of the bill due next (or the current bill), unbilled, stmt } */
 function getCardDueInfo(c,bal){
   const outstanding=((bal||computeBal()).cd[c.id])||0;
   const ds=getDueDateStatus(c);
-  const out={ds,outstanding,overdue:0,overdueDays:0,lastDue:null};
+  const out={ds,outstanding,overdue:0,overdueDays:0,lastDue:null,billed:outstanding,unbilled:0,stmt:null};
+  const t=today();
+  // The bill due next: generated on the billing date before the upcoming due date. Before that
+  // billing date arrives, the bill isn't out yet, so everything outstanding is still to be billed.
+  if(cardBillDay(c)){
+    const ref=ds?dateToStr(ds.due):t;
+    const stmt=cardStatementDate(c,ref);
+    if(stmt<=t){out.stmt=stmt;out.billed=cardBillUnpaid(c,stmt,t);}
+    else{out.stmt=cardStatementDate(c,t);out.billed=cardBillUnpaid(c,out.stmt,t);}
+    out.unbilled=Math.max(0,outstanding-out.billed);
+  }
   const day=parseInt(c.dueDay,10);
   if(!day)return out;
-  const t=today(),now=new Date();
-  const dueStr=(y,m)=>{const d=new Date(y,m,1);return dateToStr(new Date(d.getFullYear(),d.getMonth(),Math.min(day,daysInMonth(d.getFullYear(),d.getMonth()))));};
-  let last=dueStr(now.getFullYear(),now.getMonth());
-  if(last>=t)last=dueStr(now.getFullYear(),now.getMonth()-1); // most recent due date strictly before today
+  const now=new Date();
+  let last=dayInMonthStr(now.getFullYear(),now.getMonth(),day);
+  if(last>=t)last=dayInMonthStr(now.getFullYear(),now.getMonth()-1,day); // most recent due date strictly before today
   out.lastDue=last;
-  if(!c.createdAt||c.createdAt>=last)return out; // card added after that bill: nothing we can verify
-  const billed=cardDueAsOf(c.id,last);
-  const unpaid=billed-cardPaymentsBetween(c.id,last,t);
-  out.overdue=Math.max(0,Math.min(outstanding,unpaid));
+  const stmt=cardStatementDate(c,last);
+  if(!c.createdAt||c.createdAt>=stmt)return out; // card added after that bill: nothing we can verify
+  out.overdue=cardBillUnpaid(c,stmt,t);
   if(out.overdue<=0.004)out.overdue=0;
   else out.overdueDays=Math.round((new Date(t+'T00:00:00')-new Date(last+'T00:00:00'))/86400000);
   return out;

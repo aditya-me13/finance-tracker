@@ -21,7 +21,7 @@ let currentUid = null;
 
 /* ================================================================
    STATE v4
-   cards now include: { id, name, limit, startDue, dueDay, remindDays,
+   cards now include: { id, name, limit, startDue, dueDay, billDay (0 = not set), remindDays,
      autoDebit:{ enabled, bankId, day, mode:'total'|'fixed', fixedAmount, lastRunDate } }
    Holdings now include: { symbol } for stocks, { schemeCode } for MFs
 ================================================================ */

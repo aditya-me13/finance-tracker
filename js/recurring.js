@@ -88,7 +88,8 @@ function generateDueRecurring(){
 /* ── Credit card auto-debit ───────────────────────────────── */
 /* Logs a bank -> card transfer on each configured debit day. Runs on app open and catches up
    on every missed occurrence since lastRunDate (oldest first, so earlier debits reduce what
-   is owed for later ones). Nothing runs while the app is closed. */
+   is owed for later ones). With a billing day set it pays only the bill generated on the billing
+   date before the debit day; spends after that billing date wait for the next bill. Nothing runs while the app is closed. */
 function nextAutoDebitDate(day,fromDateStr){
   const d=new Date(fromDateStr+'T00:00:00');
   let y=d.getFullYear(),m=d.getMonth();
@@ -106,7 +107,7 @@ function generateDueAutoDebits(){
     let cursor=nextAutoDebitDate(ad.day,ad.lastRunDate);
     let guard=0;
     while(cursor<=todayStr&&guard<60){
-      const owed=cardDueAsOf(c.id,cursor);
+      const owed=cardBillDueOn(c,cursor); // the bill generated on the billing date before this debit
       const amount=ad.mode==='fixed'?Math.min(Number(ad.fixedAmount)||0,owed):owed;
       const amt=Math.round(amount*100)/100;
       if(amt>0){

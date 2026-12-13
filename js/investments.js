@@ -134,7 +134,7 @@ async function searchMF(){
   if(!q){wrap.innerHTML='';return;}
   wrap.innerHTML='<div style="font-size:.78rem;color:var(--text-muted);padding:4px 2px">Searching…</div>';
   try{
-    const res=await fetchT(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`);
+    const res=await fetchMFApi(`/mf/search?q=${encodeURIComponent(q)}`);
     const list=await res.json();
     if(!Array.isArray(list)||!list.length){wrap.innerHTML='<div style="font-size:.78rem;color:var(--text-muted);padding:4px 2px">No matches</div>';return;}
     wrap.innerHTML=list.slice(0,8).map(f=>{
@@ -658,23 +658,44 @@ function cachedLookup(key,fn){
   _priceCache.set(key,{at:Date.now(),promise});
   return promise;
 }
-/* One request returns a scheme's whole NAV history (latest first); today's NAV and any past date use it */
+/* Requests to api.mfapi.in. Its server-side cache ignores the Origin header: when a non-browser client
+   fetches a scheme first, the reply is cached without Access-Control-Allow-Origin and every browser
+   then rejects it ("Failed to fetch") until that cache entry expires. A unique query value skips that
+   cache. A network failure or server error is retried once after a short pause. */
+const MF_API='https://api.mfapi.in';
+async function fetchMFApi(path){
+  const url=()=>`${MF_API}${path}${path.includes('?')?'&':'?'}t=${Date.now()}`;
+  let res;
+  try{res=await fetchT(url());if(res.status<500)return res;}catch(e){}
+  await new Promise(r=>setTimeout(r,1500));
+  try{return await fetchT(url());}
+  catch(e){throw new Error(e&&e.message==='Request timed out'?'Mutual fund price service timed out':'Could not reach the mutual fund price service');}
+}
+/* Latest NAV only (a few hundred bytes): used for refreshing current prices */
+function fetchMFLatest(schemeCode){
+  const code=String(schemeCode).trim();
+  return cachedLookup('mflatest:'+code,async()=>{
+    const res=await fetchMFApi(`/mf/${encodeURIComponent(code)}/latest`);
+    if(!res.ok)throw new Error('MF price request failed');
+    const j=await res.json();
+    const nav=Number(j?.data?.[0]?.nav);
+    if(!nav)throw new Error('No NAV returned');
+    return nav;
+  });
+}
+/* One request returns a scheme's whole NAV history (latest first); any past date uses it */
 function fetchMFHistory(schemeCode){
   const code=String(schemeCode).trim();
   return cachedLookup('mf:'+code,async()=>{
-    const res=await fetchT(`https://api.mfapi.in/mf/${encodeURIComponent(code)}`);
+    const res=await fetchMFApi(`/mf/${encodeURIComponent(code)}`);
     if(!res.ok)throw new Error('MF history request failed');
     const j=await res.json();
     return Array.isArray(j?.data)?j.data:[];
   });
 }
 async function fetchMFNav(schemeCode,date=''){
+  if(!date)return fetchMFLatest(schemeCode);
   const history=await fetchMFHistory(schemeCode);
-  if(!date){
-    const nav=Number(history[0]?.nav);
-    if(!nav)throw new Error('No NAV returned');
-    return nav;
-  }
   const target=Date.parse(`${date}T00:00:00`);
   const match=history.find(item=>Date.parse(`${item.date.split('-').reverse().join('-')}T00:00:00`)<=target);
   const nav=Number(match?.nav);

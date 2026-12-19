@@ -21,7 +21,8 @@ let currentUid = null;
 
 /* ================================================================
    STATE v4
-   cards now include: { id, name, limit, startDue, dueDay, billDay (0 = not set), remindDays,
+   cards now include: { id, name, limit, limitShareWith (card id whose limit it shares, '' = own),
+     startDue, dueDay, billDay (0 = not set), remindDays,
      autoDebit:{ enabled, bankId, day, mode:'total'|'fixed', fixedAmount, lastRunDate } }
    Holdings now include: { symbol } for stocks, { schemeCode } for MFs
 ================================================================ */
@@ -211,6 +212,8 @@ function normalizeState(){
   if(!state.recurring)state.recurring=[];
   state.recurring.forEach(r=>{if(r.active===undefined)r.active=true;if(!r.tags)r.tags=[];});
   if(state.monthStartDay===undefined)state.monthStartDay=1;
+  // Accounts pre-selected in the entry forms (ids; '' = none)
+  if(!state.defaultAccounts||typeof state.defaultAccounts!=='object')state.defaultAccounts={bank:'',card:''};
   // Older entries have no createdAt: use their array position (they were appended in the order added)
   state.transactions.forEach((t,i)=>{if(!t.createdAt)t.createdAt=i+1;});
   state.transactions.forEach(t=>{

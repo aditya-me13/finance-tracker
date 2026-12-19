@@ -106,6 +106,7 @@ function renderSidebar(){
     state.banks.map((b,i)=>{const v=bal.bk[b.id]||0;const excluded=b.includeInNetWorth===false;return`<div class="sb-item" style="align-items:center;gap:6px">
       <span class="sb-dot" style="background:${BDOTS[i%BDOTS.length]};margin-top:0;flex-shrink:0"></span>
       <span class="sb-name" style="flex:${excluded?'0 1 auto':'1'}" title="${esc(b.name)}">${esc(b.name)}</span>
+      ${(state.defaultAccounts||{}).bank===b.id?'<span class="badge-sm" style="background:#f4f3f0;color:var(--text-muted);flex-shrink:0" title="Pre-selected when logging bank transactions">Default</span>':''}
       ${excluded?'<span class="badge-sm" style="background:#f4f3f0;color:var(--text-muted);flex-shrink:0" title="Not counted in Net Worth or Liquid Cash">Excluded</span>':''}
       <span class="sb-amt${v<0?' neg':''}" style="${excluded?'flex:1;text-align:right':''}">${fmt(v)}</span>
       <button class="btn-i" onclick="openEditModal('bank','${b.id}')" title="Edit" style="padding:2px;flex-shrink:0">
@@ -128,8 +129,12 @@ function renderSidebar(){
   const sbC=document.getElementById('sb-cards');
   sbC.innerHTML=!state.cards.length?'<div style="font-size:.78rem;color:var(--text-muted);padding:3px 8px">No cards yet</div>':
     state.cards.map((c,i)=>{
-      const due=bal.cd[c.id]||0,lim=Number(c.limit)||0;
-      const avail=lim>0?lim-due:null,pct=lim>0?Math.max(0,Math.min((due/lim)*100,100)):0;
+      const rupees=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+      const due=bal.cd[c.id]||0,li=cardLimitInfo(c,bal),lim=li.limit;
+      // With a shared limit, availability and the bar are for the whole group of cards
+      const avail=lim>0?li.avail:null,pct=lim>0?Math.max(0,Math.min((li.used/lim)*100,100)):0;
+      const shareTip=li.shared?`Shared limit of ${rupees(lim)} across ${li.group.map(x=>x.name).join(', ')} · ${rupees(li.used)} used in total`:'';
+      const isDef=(state.defaultAccounts||{}).card===c.id;
       const di=getCardDueInfo(c,bal),ds=di.ds,isOverdue=di.overdue>0;
       const ad=c.autoDebit,ab=ad&&ad.enabled?state.banks.find(b=>b.id===ad.bankId):null;
       // One short status, plain text; colour only when it needs attention
@@ -141,19 +146,19 @@ function renderSidebar(){
       else if(hasBill&&di.billed<=0.004&&ds){st='Bill paid';stTip=billTip;}
       else if(ad&&ad.enabled&&ab){st='Auto Debit On';stTip=`Auto-debit on the ${ad.day}${ordSuffix(ad.day)} from ${ab.name}`+(billTip?' · '+billTip:'');}
       else if(ds){st=ds.label;stCls=ds.status==='urgent'?'bad':ds.status==='soon'?'warn':'';stTip=billTip;}
-      const rupees=n=>'₹'+Math.round(n).toLocaleString('en-IN');
       const barCls=pct>80?'bad':pct>50?'warn':'';
       return`<div class="sb-item cc-row">
         <div class="cc-top">
           <span class="sb-dot" style="background:${CDOTS[i%CDOTS.length]};margin-top:0"></span>
           <span class="sb-name" title="${esc(c.name)}">${esc(c.name)}</span>
+          ${isDef?'<span class="badge-sm" style="background:#f4f3f0;color:var(--text-muted);flex-shrink:0" title="Pre-selected when logging card transactions">Default</span>':''}
           <span class="sb-amt${due>0?' neg':''}" title="${esc(hasBill?'Outstanding · '+billTip:'Outstanding')}">${fmt(due)}</span>
           <button class="btn-i" onclick="openEditModal('cc','${c.id}')" title="Edit card"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
           <button class="btn-i danger" onclick="confirmDeleteAccount('cc','${c.id}')" title="Delete card"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
         </div>
-        ${avail!==null?`<div class="cc-bar" title="${Math.round(pct)}% of ${rupees(lim)} limit used"><i class="${barCls}" style="width:${pct}%"></i></div>`:''}
+        ${avail!==null?`<div class="cc-bar" title="${esc(shareTip||`${Math.round(pct)}% of ${rupees(lim)} limit used`)}"><i class="${barCls}" style="width:${pct}%"></i></div>`:''}
         ${avail!==null||st?`<div class="cc-meta">
-          <span>${avail!==null?`<b class="num">${rupees(avail)}</b> available`:''}</span>
+          <span${shareTip?` title="${esc(shareTip)}"`:''}>${avail!==null?`<b class="num">${rupees(avail)}</b> available${li.shared?' · shared':''}`:''}</span>
           ${st?`<span class="cc-st ${stCls}"${stTip?` title="${esc(stTip)}"`:''}>${st}</span>`:''}
         </div>`:''}
       </div>`;
@@ -327,6 +332,8 @@ function _configModal(type, isEdit){
   document.getElementById('ac-bal-wrap').classList.toggle('hidden', isCC||isCash);
   ['ac-lim-wrap','ac-due-wrap','ac-duedate-wrap'].forEach(id=>document.getElementById(id).classList.toggle('hidden',!isCC));
   document.getElementById('ac-nw-wrap').classList.toggle('hidden',!isBank);
+  document.getElementById('ac-default-wrap').classList.toggle('hidden',isCash);
+  document.getElementById('ac-default-lbl').textContent=isCC?'Default card when logging transactions':'Default bank account when logging transactions';
   if(isCash){
     document.getElementById('ac-bal-wrap').classList.remove('hidden');
     document.getElementById('ac-bal-lbl').textContent='Cash Balance (INR)';
@@ -338,6 +345,31 @@ function _configModal(type, isEdit){
   const label = isCash?'Edit Cash Balance': isEdit?(isBank?'Edit Bank Account':'Edit Credit Card'):(isBank?'Add Bank Account':'Add Credit Card');
   document.getElementById('modal-ac-title').textContent=label;
   document.getElementById('ac-save-btn').textContent=isEdit?'Save Changes':'Add';
+}
+
+/* Credit limit: own, or shared with another card (that card holds the limit) */
+function _fillLimitShare(editId){
+  const sel=document.getElementById('ac-limshare');
+  const me=editId?state.cards.find(x=>x.id===editId):null;
+  const sharers=editId?state.cards.filter(x=>x.limitShareWith===editId&&x.id!==editId):[];
+  const roots=state.cards.filter(x=>x.id!==editId&&!x.limitShareWith);
+  sel.innerHTML='<option value="">Own limit</option>'+roots.map(x=>`<option value="${x.id}">Shared with ${esc(x.name)}</option>`).join('');
+  sel.value=me&&me.limitShareWith&&roots.some(x=>x.id===me.limitShareWith)?me.limitShareWith:'';
+  // A card that others share from keeps its own limit (it holds the shared one)
+  sel.disabled=sharers.length>0;
+  sel.dataset.sharers=sharers.map(x=>x.name).join(', ');
+  toggleLimitShare();
+}
+function toggleLimitShare(){
+  const sel=document.getElementById('ac-limshare'),hint=document.getElementById('ac-limshare-hint');
+  const root=sel.value?state.cards.find(x=>x.id===sel.value):null;
+  document.getElementById('ac-lim-own').classList.toggle('hidden',!!root);
+  if(root){
+    const lim=Number(root.limit)||0;
+    hint.textContent=`Uses ${root.name}'s credit limit${lim?` of ${fmt(lim)}`:''}. Spends on both cards count against it. Set or change the amount on ${root.name}.`;
+  }else if(sel.dataset.sharers){
+    hint.textContent=`Shared with ${sel.dataset.sharers}: this limit covers all of them.`;
+  }else hint.textContent=state.cards.length>(_editAcId?1:0)?'Pick a card here if this one shares its credit limit (e.g. two cards on the same bank account).':'';
 }
 
 function toggleAutoDebitFields(){
@@ -361,7 +393,9 @@ function openAddModal(type){
   _editAcType=null; _editAcId=null;
   ['ac-name','ac-bal','ac-lim','ac-due','ac-dueday','ac-billday','ac-reminddays'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('ac-include-nw').checked=true;
+  document.getElementById('ac-default').checked=false;
   _fillAutoDebitForm(null);
+  if(type==='cc')_fillLimitShare(null);
   _configModal(type, false);
   openModal('modal-ac');
 }
@@ -370,7 +404,10 @@ function openEditModal(type, id){
   _editAcType=type; _editAcId=id;
   ['ac-name','ac-bal','ac-lim','ac-due','ac-dueday','ac-billday','ac-reminddays'].forEach(el=>document.getElementById(el).value='');
   document.getElementById('ac-include-nw').checked=true;
+  const defs=state.defaultAccounts||{};
+  document.getElementById('ac-default').checked=(type==='bank'&&defs.bank===id)||(type==='cc'&&defs.card===id);
   _fillAutoDebitForm(null);
+  if(type==='cc')_fillLimitShare(id);
   _configModal(type, true);
   if(type==='bank'){
     const b=state.banks.find(x=>x.id===id);
@@ -397,18 +434,21 @@ function openEditModal(type, id){
 function saveAccount(){
   const type=document.getElementById('ac-type').value;
   const isEdit=!!_editAcId;
+  const defsBefore=JSON.stringify(state.defaultAccounts||{});
   const name=document.getElementById('ac-name').value.trim();
   if(type!=='cash'&&!name){fieldError('ac-name','Enter a name');return;}
 
   if(type==='bank'){
     const bal=Number(document.getElementById('ac-bal').value)||0;
     const includeInNetWorth=document.getElementById('ac-include-nw').checked;
+    const bankId=isEdit?_editAcId:uid();
     if(isEdit){
       const b=state.banks.find(x=>x.id===_editAcId);
       if(b){b.name=name;b.startBalance=bal;b.includeInNetWorth=includeInNetWorth;}
     } else {
-      state.banks.push({id:uid(),name,startBalance:bal,includeInNetWorth});
+      state.banks.push({id:bankId,name,startBalance:bal,includeInNetWorth});
     }
+    setDefaultAccount('bank',bankId,document.getElementById('ac-default').checked);
   } else if(type==='cc'){
     const obj={name,limit:Number(document.getElementById('ac-lim').value)||0,startDue:Number(document.getElementById('ac-due').value)||0,dueDay:Number(document.getElementById('ac-dueday').value)||0,billDay:Math.floor(Number(document.getElementById('ac-billday').value))||0,remindDays:Number(document.getElementById('ac-reminddays').value)||5};
     const prev=isEdit?state.cards.find(x=>x.id===_editAcId):null;
@@ -418,6 +458,10 @@ function saveAccount(){
     const adDay=Math.floor(Number(document.getElementById('ac-ad-day').value))||obj.dueDay;
     const adMode=document.getElementById('ac-ad-mode').value==='fixed'?'fixed':'total';
     const adFixed=Number(document.getElementById('ac-ad-fixed').value)||0;
+    const shareSel=document.getElementById('ac-limshare');
+    const shareWith=shareSel.disabled?'':shareSel.value;
+    if(shareWith&&!state.cards.some(x=>x.id===shareWith&&x.id!==_editAcId&&!x.limitShareWith)){fieldError('ac-limshare','That card shares another limit; pick a different one');return;}
+    obj.limitShareWith=shareWith;
     if(obj.billDay&&(obj.billDay<1||obj.billDay>31)){fieldError('ac-billday','Enter a billing day between 1 and 31');return;}
     if(obj.billDay&&obj.dueDay&&obj.billDay===obj.dueDay){fieldError('ac-billday','The billing day must differ from the due day');return;}
     if(adOn){
@@ -431,20 +475,31 @@ function saveAccount(){
     const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);
     obj.autoDebit={enabled:adOn,bankId:adOn?adBank:'',day:adOn?adDay:0,mode:adMode,fixedAmount:adFixed,
       lastRunDate:sameSchedule?(prevAd.lastRunDate||dateToStr(yesterday)):dateToStr(yesterday)};
+    const cardId=isEdit?_editAcId:uid();
     if(isEdit){
       const ci=state.cards.findIndex(x=>x.id===_editAcId);
       if(ci>=0)state.cards[ci]={...state.cards[ci],...obj};
     } else {
-      state.cards.push({id:uid(),...obj,createdAt:today()});
+      state.cards.push({id:cardId,...obj,createdAt:today()});
     }
+    setDefaultAccount('card',cardId,document.getElementById('ac-default').checked);
   } else if(type==='cash'){
     state.cash.startBalance=Number(document.getElementById('ac-bal').value)||0;
   }
 
+  const defsAfter=JSON.stringify(state.defaultAccounts||{});
+  // A newly chosen default shows in the entry forms right away (otherwise they keep the current pick)
+  if(defsAfter!==defsBefore)['e-inst','i-inst'].forEach(id=>{const el=document.getElementById(id);if(el)delete el.dataset.ty;});
   saveState();closeModal('modal-ac');
   fillExpInst();fillIncInst();fillTransferOpts();renderSidebar();
   const label=type==='cash'?'Cash balance':type==='bank'?'Bank account':'Credit card';
   toast(`${label} ${isEdit?'updated':'added'}`);
+}
+
+/* Turn the default bank / card on for id, or off if it was id */
+function setDefaultAccount(kind,id,on){
+  const d=state.defaultAccounts=state.defaultAccounts||{bank:'',card:''};
+  if(on)d[kind]=id;else if(d[kind]===id)d[kind]='';
 }
 
 function confirmDeleteAccount(type, id){
@@ -457,6 +512,7 @@ function confirmDeleteAccount(type, id){
   document.getElementById('confirm-body').textContent=used
     ?`Delete "${name}"? ${used} transaction${used>1?'s':''} use this account. They stay in the log, but their amounts will no longer count in any balance. You can undo this right after.`
     :`Delete "${name}"? You can undo this right after.`;
+  if(type==='cc'&&state.cards.some(x=>x.limitShareWith===id))document.getElementById('confirm-body').textContent+=' Cards that share its credit limit go back to their own limit.';
   document.getElementById('confirm-ok-btn').onclick=()=>{
     let removed=null;
     // Cards whose auto-debit pointed at a deleted bank are switched off (restored on undo)

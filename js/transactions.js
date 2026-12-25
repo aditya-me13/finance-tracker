@@ -8,9 +8,13 @@ function rememberLastEntry(ctx,cfg){
   try{const k=lastEntryKey();if(!k)return;const all=JSON.parse(localStorage.getItem(k)||'{}');all[ctx]={...cfg,savedOn:today()};localStorage.setItem(k,JSON.stringify(all));}catch(e){}
 }
 const hasOpt=(sel,v)=>v!=null&&v!==''&&[...sel.options].some(o=>o.value===v);
-// After an <select> is rebuilt: keep the user's current pick, else fall back to the remembered one
+/* Default bank / card chosen in the account settings (synced across devices) */
+const defaultAccountId=acType=>{const d=state.defaultAccounts||{};return acType==='bank'?d.bank:acType==='cc'?d.card:'';};
+// After an <select> is rebuilt: keep the user's current pick, else the default account, else the remembered one
 function keepInstSel(s,prev,ctx,acType){
   if(hasOpt(s,prev)){s.value=prev;return;}
+  const def=defaultAccountId(acType);
+  if(hasOpt(s,def)){s.value=def;return;}
   const last=getLastEntry(ctx);
   if(last&&last.acType===acType&&hasOpt(s,last.inst))s.value=last.inst;
 }
@@ -38,8 +42,8 @@ function fillExpInst(){
 }
 function _fillExpInst(t,s){
   s.innerHTML='';
-  if(t==='bank'){if(!state.banks.length){s.innerHTML='<option value="">No banks added</option>';return;}state.banks.forEach(b=>s.innerHTML+=`<option value="${b.id}">${esc(b.name)}</option>`);}
-  else if(t==='cc'){if(!state.cards.length){s.innerHTML='<option value="">No cards added</option>';return;}state.cards.forEach(c=>s.innerHTML+=`<option value="${c.id}">${esc(c.name)}</option>`);}
+  if(t==='bank'){if(!state.banks.length){s.innerHTML='<option value="">No banks added</option>';return;}state.banks.forEach(b=>s.innerHTML+=`<option value="${b.id}">${esc(b.name)}${b.id===defaultAccountId('bank')?' (default)':''}</option>`);}
+  else if(t==='cc'){if(!state.cards.length){s.innerHTML='<option value="">No cards added</option>';return;}state.cards.forEach(c=>s.innerHTML+=`<option value="${c.id}">${esc(c.name)}${c.id===defaultAccountId('cc')?' (default)':''}</option>`);}
   else s.innerHTML='<option value="cash">Cash</option>';
 }
 function fillIncInst(){
@@ -49,8 +53,8 @@ function fillIncInst(){
 }
 function _fillIncInst(t,s){
   s.innerHTML='';
-  if(t==='bank'){if(!state.banks.length)s.innerHTML='<option value="">No banks added</option>';else state.banks.forEach(b=>s.innerHTML+=`<option value="${b.id}">${esc(b.name)}</option>`);}
-  else if(t==='cc'){if(!state.cards.length)s.innerHTML='<option value="">No cards added</option>';else state.cards.forEach(c=>s.innerHTML+=`<option value="${c.id}">${esc(c.name)}</option>`);}
+  if(t==='bank'){if(!state.banks.length)s.innerHTML='<option value="">No banks added</option>';else state.banks.forEach(b=>s.innerHTML+=`<option value="${b.id}">${esc(b.name)}${b.id===defaultAccountId('bank')?' (default)':''}</option>`);}
+  else if(t==='cc'){if(!state.cards.length)s.innerHTML='<option value="">No cards added</option>';else state.cards.forEach(c=>s.innerHTML+=`<option value="${c.id}">${esc(c.name)}${c.id===defaultAccountId('cc')?' (default)':''}</option>`);}
   else s.innerHTML='<option value="cash">Cash</option>';
   document.getElementById('i-cc-hint')?.classList.toggle('hidden',t!=='cc');
 }

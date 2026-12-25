@@ -50,6 +50,25 @@ function computeBal(){
   return{bk,ca,cd,iv,totBank,totBankAll,totCC,totInvCash,totHoldingsValue,liquid,investWorth,netWorth:liquid+investWorth};
 }
 
+/* ── Shared (combined) credit limit ─────────────────────────
+   A card can share another card's credit limit (card.limitShareWith = that card's id), as banks do
+   for several cards on one account. The card it points to holds the limit; it never shares itself.
+   If that card is gone, the card falls back to its own limit. */
+function cardLimitRoot(c){
+  if(!c||!c.limitShareWith)return c;
+  const r=state.cards.find(x=>x.id===c.limitShareWith&&x.id!==c.id&&!x.limitShareWith);
+  return r||c;
+}
+/* { limit, used, avail, group: cards sharing it (incl. this one), shared: group has 2+ cards } */
+function cardLimitInfo(c,bal){
+  bal=bal||computeBal();
+  const root=cardLimitRoot(c);
+  const group=state.cards.filter(x=>cardLimitRoot(x).id===root.id);
+  const limit=Number(root.limit)||0;
+  const used=group.reduce((s,x)=>s+(bal.cd[x.id]||0),0);
+  return{limit,used,avail:limit-used,group,shared:group.length>1,root};
+}
+
 /* ── CC Due Date logic ────────────────────────────────────── */
 function getDueDateStatus(card){
   if(!card.dueDay)return null;

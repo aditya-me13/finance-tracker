@@ -353,7 +353,7 @@ function renderNetWorthChart(){
       else if(t.type==='invest'){
         if(t.sourceKey){const[k,id]=t.sourceKey.split(':');if(k==='bank'&&bk[id]!==undefined)bk[id]-=a;}
       }
-      else if(t.type==='divest'){
+      else if(t.type==='divest'||t.type==='epfw'){
         if(t.destKey==='cash')ca+=a;else if(t.destKey){const[k,id]=t.destKey.split(':');if(k==='bank'&&bk[id]!==undefined)bk[id]+=a;}
       }
     });

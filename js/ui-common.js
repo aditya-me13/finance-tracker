@@ -44,7 +44,7 @@ function doSignUp(){
    ft-auth-log     last AUTH_LOG_MAX sign-in / sign-out events on this device, for diagnosis
    ft-session      {uid,email,at,ver,keep}  the current sign-in on this device
    ft-last-account {email}                  shown as "Continue as …" until "Sign in to a different account" */
-const APP_VERSION='34';   // bump together with CACHE_NAME in sw.js (recorded in the auth log)
+const APP_VERSION='35';   // bump together with CACHE_NAME in sw.js (recorded in the auth log)
 const SESSION_EPOCH='1';  // bump only when every device must ask for the password again
 const SESSION_DAYS=15;
 const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account',AUTH_LOG_KEY='ft-auth-log',AUTH_LOG_MAX=20;
@@ -199,11 +199,13 @@ function wheelMove(el,idx){
   if(el.id==='wheel-month'||el.id==='wheel-year')setTimeout(syncDayWheel,0);
   el.scrollTo({top:idx*WHEEL_ITEM_H,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   if(el.id==='wheel-day')updateDwPreview();
+  if(el.id==='mw-month'||el.id==='mw-year')updateMwPreview();
 }
 document.addEventListener('keydown',e=>{
   const el=e.target;
   if(el.classList&&el.classList.contains('date-trigger')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();el.click();return;}
   if(!el.classList||!el.classList.contains('wheel-col'))return;
+  if(el.id==='mw-month'||el.id==='mw-year'){monthWheelKey(e,el);return;}
   const cols=['wheel-day','wheel-month','wheel-year'].map(id=>document.getElementById(id));
   const cur=wheelIndex(el);
   const step={ArrowUp:-1,ArrowDown:1,PageUp:-5,PageDown:5}[e.key];
@@ -341,6 +343,78 @@ function confirmDatePicker(){
   const iso=getWheelISO();if(iso)applyPickedDate(iso);
 }
 
+/* ── Month + year wheel ───────────────────────────────────────
+   The date picker's wheels without the day, for fields that hold a month ('YYYY-MM'), such as
+   when EPF contributions started. A field is a .date-trigger showing <id>-disp, followed by a
+   hidden <input id> whose onchange runs when a month is picked. */
+const fmtMonthYear=ym=>{if(!ym)return'Select month';const[y,m]=ym.split('-').map(Number);return`${MONTH_NAMES[m-1].slice(0,3)} ${y}`;};
+function setMonthVal(id,ym){
+  const el=document.getElementById(id);if(el)el.value=ym||'';
+  const d=document.getElementById(id+'-disp');if(d)d.textContent=fmtMonthYear(ym);
+}
+let _monthTargetId=null;
+function setMonthWheelsTo(ym){
+  const[y,m]=ym.split('-').map(Number),now=new Date().getFullYear(),years=[];
+  for(let yy=Math.min(y,now)-30;yy<=Math.max(y,now)+15;yy++)years.push(String(yy));
+  buildWheelCol(document.getElementById('mw-month'),MONTH_NAMES,m-1);
+  buildWheelCol(document.getElementById('mw-year'),years,years.indexOf(String(y)));
+  updateMwPreview();
+}
+function getMonthWheelVal(){
+  const mEl=document.getElementById('mw-month'),yEl=document.getElementById('mw-year');
+  if(!mEl._items||!yEl._items)return null;
+  return`${yEl._items[wheelIndex(yEl)]}-${pad(wheelIndex(mEl)+1)}`;
+}
+function updateMwPreview(){
+  const v=getMonthWheelVal(),p=document.getElementById('mw-preview');if(!v||!p)return;
+  const[y,m]=v.split('-').map(Number),cur=today().slice(0,7);
+  const rel=v===cur?'This month':v===dateToStr(new Date(new Date().getFullYear(),new Date().getMonth()-1,1)).slice(0,7)?'Last month':'';
+  p.innerHTML=`<div class="dw-full"><b>${MONTH_NAMES[m-1]} ${y}</b>${rel?` <span class="dw-rel">${rel}</span>`:''}</div>`;
+}
+function onMonthWheelScroll(el){
+  clearTimeout(el._st);
+  el._st=setTimeout(()=>{markSelected(el,wheelIndex(el));updateMwPreview();},120);
+}
+function openMonthPicker(targetId){
+  _monthTargetId=targetId;
+  const cur=document.getElementById(targetId).value||today().slice(0,7);
+  openModal('modal-monthwheel');
+  requestAnimationFrame(()=>setMonthWheelsTo(cur));
+  setTimeout(()=>document.getElementById('mw-month').focus(),60); // after openModal focuses its first button
+}
+function confirmMonthPicker(){
+  const v=getMonthWheelVal();
+  if(v&&_monthTargetId){
+    setMonthVal(_monthTargetId,v);
+    const el=document.getElementById(_monthTargetId);
+    clearFieldError(el);
+    el.dispatchEvent(new Event('change'));
+  }
+  closeModal('modal-monthwheel');
+}
+/* Keys on the month wheels: Up/Down, PageUp/PageDown (a year on the month wheel), Home/End,
+   Left/Right between the two, T for this month, Enter to confirm */
+function monthWheelKey(e,el){
+  const cols=['mw-month','mw-year'].map(id=>document.getElementById(id)),cur=wheelIndex(el);
+  const step={ArrowUp:-1,ArrowDown:1,PageUp:-5,PageDown:5}[e.key];
+  if(step){
+    e.preventDefault();
+    if(el.id==='mw-month'&&(e.key==='PageUp'||e.key==='PageDown')){ // a whole year
+      const y=cols[1];wheelMove(y,wheelIndex(y)+(e.key==='PageDown'?1:-1));return;
+    }
+    // Past December / before January rolls the year
+    if(el.id==='mw-month'&&(cur+step>11||cur+step<0)){
+      const y=cols[1];wheelMove(y,wheelIndex(y)+(cur+step>11?1:-1));wheelMove(el,cur+step>11?0:11);return;
+    }
+    wheelMove(el,cur+step);
+  }
+  else if(e.key==='Home'){e.preventDefault();wheelMove(el,0);}
+  else if(e.key==='End'){e.preventDefault();wheelMove(el,el._items.length-1);}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();cols[e.key==='ArrowRight'?1:0].focus();}
+  else if(e.key==='Enter'){e.preventDefault();confirmMonthPicker();}
+  else if(e.key==='t'||e.key==='T'){e.preventDefault();setMonthWheelsTo(today().slice(0,7));}
+}
+
 /* ── Delete Confirmation ──────────────────────────────────── */
 function confirmDelete(id){
   const t=state.transactions.find(x=>x.id===id);
@@ -351,6 +425,8 @@ function confirmDelete(id){
   if(t.type==='expense')desc=`${t.category} — ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   else if(t.type==='income')desc=`${t.category} income — ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   else if(t.type==='invest')desc=`${t.name||'Investment'} — ${fmt(t.amount)} on ${fmtDate(t.date)} (its holding no longer exists)`;
+  else if(t.type==='epf')desc=`EPF ${t.kind==='interest'?'interest':'contribution'} of ${fmt(t.amount)} on ${fmtDate(t.date)}`;
+  else if(t.type==='epfw')desc=`EPF withdrawal of ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   else desc=`Transfer of ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   prepConfirm('Delete transaction?','Delete');
   document.getElementById('confirm-body').textContent=`Delete "${desc}"? You can undo this right after.`;

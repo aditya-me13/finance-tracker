@@ -30,7 +30,7 @@
       <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#fff" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01M4 19h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
     </span>
     <span style="font-weight:600;font-size:.875rem">Finance Tracker</span>
-    <span id="app-semver" style="font-size:.68rem;font-weight:500;color:var(--text-muted);margin-left:2px" title="App version">v3.15.0</span>
+    <span id="app-semver" style="font-size:.68rem;font-weight:500;color:var(--text-muted);margin-left:2px" title="App version">v3.16.0</span>
     <svg class="brand-chev" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M9 4v16"/></svg>
   </button>
   <nav class="nav-tabs" aria-label="Main">
@@ -103,6 +103,14 @@
   <div class="sb-sec" id="sb-splitwise-sec" data-fold="split" style="display:none">
     <div class="sb-head"><button type="button" class="sb-fold" id="sbf-split" aria-expanded="true" aria-controls="sb-splitwise-body" onclick="toggleSbFold('split')"><svg class="sb-fold-chev" width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg><span class="slabel">Splitwise Balance</span></button><span class="sb-fold-sum num" id="sbsum-split"></span></div>
     <div id="sb-splitwise-body" data-fold-body></div>
+  </div>
+
+  <!-- Employees' Provident Fund: locked savings, in Net Worth only -->
+  <div class="sb-sec" data-fold="epf">
+    <div class="sb-head"><button type="button" class="sb-fold" id="sbf-epf" aria-expanded="true" aria-controls="sb-epf" onclick="toggleSbFold('epf')"><svg class="sb-fold-chev" width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg><span class="slabel">Provident Fund</span></button><span class="sb-fold-sum num" id="sbsum-epf"></span>
+      <button class="sb-add" onclick="openEPFModal()" aria-label="Add EPF account" title="Add EPF account"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg></button>
+    </div>
+    <div id="sb-epf" data-fold-body><div style="font-size:.78rem;color:var(--text-muted);padding:3px 8px">No EPF account yet</div></div>
   </div>
 
   <!-- Loans / EMIs -->
@@ -391,7 +399,7 @@
               <label class="tf-chip tf-expense"><input type="checkbox" data-type="expense" checked onchange="onTxnTypeToggle()"/>Expense</label>
               <label class="tf-chip tf-income"><input type="checkbox" data-type="income" checked onchange="onTxnTypeToggle()"/>Income</label>
               <label class="tf-chip tf-transfer"><input type="checkbox" data-type="transfer" checked onchange="onTxnTypeToggle()"/>Transfer</label>
-              <label class="tf-chip tf-invest"><input type="checkbox" data-type="invest" checked onchange="onTxnTypeToggle()"/>Investment</label>
+              <label class="tf-chip tf-invest" title="Investments and EPF entries"><input type="checkbox" data-type="invest" checked onchange="onTxnTypeToggle()"/>Investment</label>
             </div>
             <button type="button" class="filters-toggle" id="adv-filters-btn" aria-expanded="false" aria-controls="adv-filters" onclick="toggleAdvFilters()">
               <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18l-7 8v6l-4 2v-8L3 4z"/></svg>Filters<span class="cnt" id="adv-filters-cnt"></span></button>
@@ -1193,6 +1201,116 @@
   </div>
 </div>
 
+<!-- MODAL: Add / edit EPF account -->
+<div id="modal-epf" class="mo hidden" onclick="if(event.target.id==='modal-epf')closeModal('modal-epf')">
+  <div class="mb">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:600;font-size:.93rem" id="modal-epf-title">Add EPF Account</h3>
+      <button class="btn-i" onclick="closeModal('modal-epf')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <input type="hidden" id="epf-id"/>
+    <div style="display:flex;flex-direction:column;gap:11px">
+      <div><label for="epf-name" class="slabel" style="margin-bottom:4px">Account Name</label>
+        <div class="fw"><input id="epf-name" class="fi" type="text" placeholder="e.g. EPF (UAN)"/></div></div>
+      <div><label for="epf-start" class="slabel" id="epf-start-lbl" style="margin-bottom:4px">Current Balance (INR)</label>
+        <div class="fw"><div class="fp">₹</div><input id="epf-start" class="fi" type="number" min="0" step="0.01" placeholder="0.00"/></div>
+        <p id="epf-start-hint" style="font-size:.72rem;color:var(--text-muted);margin-top:4px"></p></div>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="epf-auto-on" onchange="toggleEPFAutoFields()" style="accent-color:#1c1917"/>
+        <span style="font-size:.82rem;color:#44403c">Auto-credit a monthly contribution</span>
+      </label>
+      <div id="epf-auto-fields" style="display:flex;flex-direction:column;gap:9px">
+        <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px">
+          <div><label for="epf-day" class="slabel" style="margin-bottom:4px">Credit Day</label>
+            <div class="fw"><input id="epf-day" class="fi" type="number" min="1" max="31" placeholder="e.g. 1" oninput="updateEPFTotal()"/></div></div>
+          <div><div class="slabel" id="lbl-epf-from" style="margin-bottom:4px">Contributions Started In</div>
+            <div aria-labelledby="lbl-epf-from" class="date-trigger" onclick="openMonthPicker('epf-from')"><span id="epf-from-disp">Select month</span><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></div>
+            <input id="epf-from" type="hidden" onchange="onEPFStartPicked()"/></div>
+        </div>
+        <div>
+          <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 26px;gap:6px;margin-bottom:4px">
+            <span class="slabel">Monthly Amount</span><span class="slabel">Your Share</span><span class="slabel">Employer</span><span></span>
+          </div>
+          <div id="epf-steps" style="display:flex;flex-direction:column;gap:6px"></div>
+          <button type="button" class="sb-add" style="width:auto;height:auto;padding:5px 10px;border-radius:7px;display:inline-flex;gap:5px;align-items:center;border-style:dashed;margin-top:7px" onclick="addEPFStep()"><span style="font-size:.75rem;font-weight:500">+ Add increment</span></button>
+          <p style="font-size:.72rem;color:var(--text-muted);margin-top:5px">Add a row each time the amount changes, from the month it changes. Use ₹0 for months with no contribution (e.g. between jobs).</p>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="epf-stop-on" onchange="toggleEPFStop()" style="accent-color:#1c1917"/>
+          <span style="font-size:.82rem;color:#44403c">Contributions have stopped</span>
+        </label>
+        <div id="epf-stop-fields" class="hidden"><div class="slabel" id="lbl-epf-to" style="margin-bottom:4px">Last Contribution In</div>
+          <div aria-labelledby="lbl-epf-to" class="date-trigger" onclick="openMonthPicker('epf-to')"><span id="epf-to-disp">Select month</span><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></div>
+          <input id="epf-to" type="hidden" onchange="updateEPFTotal()"/></div>
+        <div id="epf-auto-total" style="font-size:.78rem;color:#57534e;line-height:1.5"></div>
+      </div>
+      <p class="info-box">Saving updates the auto-credited months to match this schedule. EPF adds to Net Worth, not to Liquid Cash, and can't be used for daily expenses, income or transfers. Money leaves only as a lump-sum withdrawal to a bank.</p>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn-g" style="flex:1" onclick="closeModal('modal-epf')">Cancel</button>
+      <button class="btn-p" style="flex:1" id="epf-save-btn" onclick="saveEPF()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EPF lump-sum withdrawal -->
+<div id="modal-epf-wd" class="mo hidden" onclick="if(event.target.id==='modal-epf-wd')closeModal('modal-epf-wd')">
+  <div class="mb">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:600;font-size:.93rem">Withdraw from EPF</h3>
+      <button class="btn-i" onclick="closeModal('modal-epf-wd')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <input type="hidden" id="epfw-id"/>
+    <div style="display:flex;flex-direction:column;gap:11px">
+      <div id="epfw-info" style="font-size:.82rem;color:#57534e"></div>
+      <div><label for="epfw-amt" class="slabel" style="margin-bottom:4px">Lump-sum Amount (₹)</label>
+        <div style="display:flex;gap:6px;align-items:stretch">
+          <div class="fw" style="flex:1"><div class="fp">₹</div><input id="epfw-amt" class="fi" type="number" min="0" step="0.01" placeholder="0.00"/></div>
+          <button class="btn-g" style="padding:0 10px;font-size:.78rem;white-space:nowrap" onclick="fillEPFWithdrawAll()">Full balance</button>
+        </div></div>
+      <div><div class="slabel" id="lbl-epfw-date" style="margin-bottom:4px">Date</div>
+        <div aria-labelledby="lbl-epfw-date" class="date-trigger" onclick="openDatePicker('epfw-date')"><span id="epfw-date-disp">Select date</span><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></div>
+        <input id="epfw-date" type="hidden"/></div>
+      <div><label for="epfw-bank" class="slabel" style="margin-bottom:4px">Paid Into</label>
+        <select id="epfw-bank" class="pl"></select></div>
+      <div><label for="epfw-note" class="slabel" style="margin-bottom:4px">Note (optional)</label>
+        <input id="epfw-note" type="text" class="pl" placeholder="e.g. Final settlement, Advance for house"/></div>
+      <p class="info-box">Moves the amount out of EPF into the bank account. Net Worth stays the same; Liquid Cash goes up. Not counted as income.</p>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn-g" style="flex:1" onclick="closeModal('modal-epf-wd')">Cancel</button>
+      <button class="btn-p" style="flex:1" onclick="confirmEPFWithdraw()">Withdraw</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EPF interest / one-off credit -->
+<div id="modal-epf-credit" class="mo hidden" onclick="if(event.target.id==='modal-epf-credit')closeModal('modal-epf-credit')">
+  <div class="mb">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:600;font-size:.93rem">Add to EPF</h3>
+      <button class="btn-i" onclick="closeModal('modal-epf-credit')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <input type="hidden" id="epfc-id"/>
+    <div style="display:flex;flex-direction:column;gap:11px">
+      <div id="epfc-info" style="font-size:.82rem;color:#57534e"></div>
+      <div><label for="epfc-kind" class="slabel" style="margin-bottom:4px">Type</label>
+        <select id="epfc-kind" class="pl"><option value="interest">Interest (yearly credit)</option><option value="contribution">Contribution (e.g. a missed month, VPF)</option></select></div>
+      <div><label for="epfc-amt" class="slabel" style="margin-bottom:4px">Amount (₹)</label>
+        <div class="fw"><div class="fp">₹</div><input id="epfc-amt" class="fi" type="number" min="0" step="0.01" placeholder="0.00"/></div></div>
+      <div><div class="slabel" id="lbl-epfc-date" style="margin-bottom:4px">Date</div>
+        <div aria-labelledby="lbl-epfc-date" class="date-trigger" onclick="openDatePicker('epfc-date')"><span id="epfc-date-disp">Select date</span><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></div>
+        <input id="epfc-date" type="hidden"/></div>
+      <div><label for="epfc-note" class="slabel" style="margin-bottom:4px">Note (optional)</label>
+        <input id="epfc-note" type="text" class="pl" placeholder="e.g. Interest FY 2025-26"/></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn-g" style="flex:1" onclick="closeModal('modal-epf-credit')">Cancel</button>
+      <button class="btn-p" style="flex:1" onclick="confirmEPFCredit()">Add</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: Bulk Recategorize -->
 <div id="modal-bulk-recat" class="mo hidden" onclick="if(event.target.id==='modal-bulk-recat')closeModal('modal-bulk-recat')">
   <div class="mb" style="max-width:360px">
@@ -1295,6 +1413,23 @@
   </div>
 </div>
 
+<!-- MODAL: Month + year wheel -->
+<div id="modal-monthwheel" class="mo hidden" onclick="if(event.target.id==='modal-monthwheel')closeModal('modal-monthwheel')">
+  <div class="mb" style="max-width:290px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <h3 style="font-weight:600;font-size:.93rem">Select Month</h3>
+      <button class="btn-i" onclick="closeModal('modal-monthwheel')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <div id="mw-preview" class="dw-preview" aria-live="polite" style="margin-bottom:10px"></div>
+    <div class="wheel-wrap" title="Arrow keys: change value · Left/Right: switch column · PageUp/PageDown: a year · T: this month · Enter: confirm">
+      <div class="wheel-highlight"></div>
+      <div class="wheel-col" id="mw-month" role="spinbutton" tabindex="0" aria-label="Month" onscroll="onMonthWheelScroll(this)"></div>
+      <div class="wheel-col" id="mw-year" role="spinbutton" tabindex="0" aria-label="Year" onscroll="onMonthWheelScroll(this)"></div>
+    </div>
+    <button class="btn-p" style="width:100%;margin-top:14px" onclick="confirmMonthPicker()">Done</button>
+  </div>
+</div>
+
 <!-- Mobile quick-add button -->
 <button type="button" id="fab" onclick="quickAdd()" aria-label="Add transaction" data-tip="Add transaction (N)">
   <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
@@ -1322,6 +1457,7 @@
 <script src="js/balances.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/loans.js"></script>
+<script src="js/epf.js"></script>
 <script src="js/investments.js"></script>
 <script src="js/tags.js"></script>
 <script src="js/recurring.js"></script>

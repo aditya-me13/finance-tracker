@@ -7,7 +7,7 @@
    beats older edits; an item only one side has is kept. So edits on two devices to different
    transactions both survive; only the same item changed on both keeps the later edit.
    Pure functions, no DOM or Firebase: loaded before state.js. */
-const SYNC_COLLS=['banks','cards','transactions','loans','recurring','investments.accounts','investments.holdings'];
+const SYNC_COLLS=['banks','cards','transactions','loans','recurring','investments.accounts','investments.holdings','epf'];
 const SYNC_TOMB_TTL=180*864e5; // forget deletes after 180 days (every device has synced by then)
 
 const syncClone=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o));

@@ -1,4 +1,4 @@
-const CACHE_NAME='finance-tracker-v34';
+const CACHE_NAME='finance-tracker-v35';
 const APP_SHELL=[
   './',
   './index.html',
@@ -22,6 +22,7 @@ const APP_SHELL=[
   './js/tags.js',
   './js/recurring.js',
   './js/loans.js',
+  './js/epf.js',
   './js/bulk-actions.js',
   './js/shortcuts.js',
   './js/swipe.js',

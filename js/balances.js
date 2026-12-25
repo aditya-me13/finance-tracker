@@ -4,6 +4,7 @@ function computeBal(){
   let ca=Number(state.cash.startBalance)||0;
   const cd={};state.cards.forEach(c=>cd[c.id]=Number(c.startDue)||0);
   const iv={};state.investments.accounts.forEach(a=>iv[a.id]=0);
+  const ep={};(state.epf||[]).forEach(a=>ep[a.id]=Number(a.startBalance)||0); // EPF: locked savings
   for(const t of state.transactions){
     const a=Number(t.amount)||0;
     if(t.type==='expense'){
@@ -38,6 +39,11 @@ function computeBal(){
         if(k==='bank'&&bk[id]!==undefined)bk[id]+=a;
         else if(k==='inv'&&iv[id]!==undefined)iv[id]+=a;
       }
+    }else if(t.type==='epf'){
+      if(ep[t.epfId]!==undefined)ep[t.epfId]+=a;
+    }else if(t.type==='epfw'){ // lump-sum withdrawal: EPF -> bank
+      if(ep[t.epfId]!==undefined)ep[t.epfId]-=a;
+      if(t.destKey){const[k,id]=t.destKey.split(':');if(k==='bank'&&bk[id]!==undefined)bk[id]+=a;}
     }
   }
   const totBankAll=Object.values(bk).reduce((s,v)=>s+v,0);
@@ -45,9 +51,10 @@ function computeBal(){
   const totCC=Object.values(cd).reduce((s,v)=>s+v,0);
   const totInvCash=Object.values(iv).reduce((s,v)=>s+v,0);
   const totHoldingsValue=state.investments.holdings.reduce((s,h)=>s+(Number(h.units)||0)*(Number(h.nav)||Number(h.buyPrice)||0),0);
-  const liquid=totBank+ca-totCC;
+  const totEPF=Object.values(ep).reduce((s,v)=>s+v,0);
+  const liquid=totBank+ca-totCC; // EPF is never liquid
   const investWorth=totInvCash+totHoldingsValue;
-  return{bk,ca,cd,iv,totBank,totBankAll,totCC,totInvCash,totHoldingsValue,liquid,investWorth,netWorth:liquid+investWorth};
+  return{bk,ca,cd,iv,ep,totBank,totBankAll,totCC,totInvCash,totHoldingsValue,totEPF,liquid,investWorth,netWorth:liquid+investWorth+totEPF};
 }
 
 /* ── Shared (combined) credit limit ─────────────────────────

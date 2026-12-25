@@ -132,8 +132,6 @@ function renderEPFWidget(bal){
   bal=bal||computeBal();
   const tot=bal.totEPF||0;
   setFoldSum('epf',list.length?fmt(tot):'');
-  const stat=document.getElementById('sb-epf-stat');
-  if(stat){stat.classList.toggle('hidden',!list.length);document.getElementById('sb-epf-secondary').textContent=fmt(tot);}
   if(!list.length){wrap.innerHTML='<div style="font-size:.78rem;color:var(--text-muted);padding:3px 8px">No EPF account yet</div>';return;}
   const pill=(fn,label)=>`<button class="sb-add" style="width:auto;height:auto;padding:4px 9px;border-radius:7px;display:inline-flex;gap:5px;align-items:center;border-style:dashed" onclick="${fn}"><span style="font-size:.72rem;font-weight:500">${label}</span></button>`;
   wrap.innerHTML=list.map((a,i)=>{

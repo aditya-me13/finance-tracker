@@ -1224,19 +1224,31 @@
         <span style="font-size:.82rem;color:#44403c">Auto-credit a monthly contribution</span>
       </label>
       <div id="epf-auto-fields" style="display:flex;flex-direction:column;gap:9px">
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-          <div><label for="epf-employee" class="slabel" style="margin-bottom:4px">Your Share</label>
-            <div class="fw"><div class="fp">₹</div><input id="epf-employee" class="fi" type="number" min="0" step="0.01" placeholder="0" oninput="updateEPFTotal()"/></div></div>
-          <div><label for="epf-employer" class="slabel" style="margin-bottom:4px">Employer</label>
-            <div class="fw"><div class="fp">₹</div><input id="epf-employer" class="fi" type="number" min="0" step="0.01" placeholder="0" oninput="updateEPFTotal()"/></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px">
           <div><label for="epf-day" class="slabel" style="margin-bottom:4px">Credit Day</label>
             <div class="fw"><input id="epf-day" class="fi" type="number" min="1" max="31" placeholder="e.g. 1" oninput="updateEPFTotal()"/></div></div>
+          <div><div class="slabel" id="lbl-epf-from" style="margin-bottom:4px">Contributions Started In</div>
+            <div aria-labelledby="lbl-epf-from" class="date-trigger" onclick="openMonthPicker('epf-from')"><span id="epf-from-disp">Select month</span><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></div>
+            <input id="epf-from" type="hidden" onchange="onEPFStartPicked()"/></div>
         </div>
-        <div><label for="epf-from" class="slabel" style="margin-bottom:4px">Contributions Started In</label>
-          <div class="fw"><select id="epf-from" class="fi" onchange="updateEPFTotal()"></select></div></div>
-        <div id="epf-auto-total" style="font-size:.78rem;color:#57534e"></div>
+        <div>
+          <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 26px;gap:6px;margin-bottom:4px">
+            <span class="slabel">Monthly Amount</span><span class="slabel">Your Share</span><span class="slabel">Employer</span><span></span>
+          </div>
+          <div id="epf-steps" style="display:flex;flex-direction:column;gap:6px"></div>
+          <button type="button" class="sb-add" style="width:auto;height:auto;padding:5px 10px;border-radius:7px;display:inline-flex;gap:5px;align-items:center;border-style:dashed;margin-top:7px" onclick="addEPFStep()"><span style="font-size:.75rem;font-weight:500">+ Add increment</span></button>
+          <p style="font-size:.72rem;color:var(--text-muted);margin-top:5px">Add a row each time the amount changes, from the month it changes. Use ₹0 for months with no contribution (e.g. between jobs).</p>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="epf-stop-on" onchange="toggleEPFStop()" style="accent-color:#1c1917"/>
+          <span style="font-size:.82rem;color:#44403c">Contributions have stopped</span>
+        </label>
+        <div id="epf-stop-fields" class="hidden"><div class="slabel" id="lbl-epf-to" style="margin-bottom:4px">Last Contribution In</div>
+          <div aria-labelledby="lbl-epf-to" class="date-trigger" onclick="openMonthPicker('epf-to')"><span id="epf-to-disp">Select month</span><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></div>
+          <input id="epf-to" type="hidden" onchange="updateEPFTotal()"/></div>
+        <div id="epf-auto-total" style="font-size:.78rem;color:#57534e;line-height:1.5"></div>
       </div>
-      <p class="info-box">The contribution is credited to this EPF account on the credit day each month (catching up on any months the app wasn't opened). It adds to Net Worth but not to Liquid Cash, and it can't be picked for daily expenses, income or transfers. Money leaves only as a lump-sum withdrawal to a bank account.</p>
+      <p class="info-box">Saving updates the auto-credited months to match this schedule. EPF adds to Net Worth, not to Liquid Cash, and can't be used for daily expenses, income or transfers. Money leaves only as a lump-sum withdrawal to a bank.</p>
     </div>
     <div style="display:flex;gap:8px;margin-top:16px">
       <button class="btn-g" style="flex:1" onclick="closeModal('modal-epf')">Cancel</button>
@@ -1402,6 +1414,23 @@
       <div class="wheel-col" id="wheel-year" role="spinbutton" tabindex="0" aria-label="Year" onscroll="onWheelScroll(this)"></div>
     </div>
     <button class="btn-p" style="width:100%;margin-top:14px" onclick="confirmDatePicker()">Done</button>
+  </div>
+</div>
+
+<!-- MODAL: Month + year wheel -->
+<div id="modal-monthwheel" class="mo hidden" onclick="if(event.target.id==='modal-monthwheel')closeModal('modal-monthwheel')">
+  <div class="mb" style="max-width:290px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <h3 style="font-weight:600;font-size:.93rem">Select Month</h3>
+      <button class="btn-i" onclick="closeModal('modal-monthwheel')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <div id="mw-preview" class="dw-preview" aria-live="polite" style="margin-bottom:10px"></div>
+    <div class="wheel-wrap" title="Arrow keys: change value · Left/Right: switch column · PageUp/PageDown: a year · T: this month · Enter: confirm">
+      <div class="wheel-highlight"></div>
+      <div class="wheel-col" id="mw-month" role="spinbutton" tabindex="0" aria-label="Month" onscroll="onMonthWheelScroll(this)"></div>
+      <div class="wheel-col" id="mw-year" role="spinbutton" tabindex="0" aria-label="Year" onscroll="onMonthWheelScroll(this)"></div>
+    </div>
+    <button class="btn-p" style="width:100%;margin-top:14px" onclick="confirmMonthPicker()">Done</button>
   </div>
 </div>
 

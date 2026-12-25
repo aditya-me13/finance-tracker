@@ -210,7 +210,19 @@ function normalizeState(){
   if(!state.tags)state.tags=[];
   if(!state.loans)state.loans=[];
   if(!Array.isArray(state.epf))state.epf=[];
-  state.epf.forEach(a=>{if(!a.monthly)a.monthly={enabled:false,employee:0,employer:0,day:0,lastRunDate:''};});
+  // EPF schedule: amounts live in steps[] ({from:'YYYY-MM', employee, employer}); older copies kept one pair
+  state.epf.forEach(a=>{
+    const m=a.monthly||(a.monthly={enabled:false,day:0,startMonth:'',endMonth:'',steps:[],lastRunDate:''});
+    if(!Array.isArray(m.steps)){
+      const e=Number(m.employee)||0,r=Number(m.employer)||0;
+      const from=m.startMonth||String(a.createdAt||today()).slice(0,7);
+      m.steps=e+r>0?[{from,employee:e,employer:r}]:[];
+      if(!m.startMonth&&m.steps.length)m.startMonth=from;
+    }
+    delete m.employee;delete m.employer;
+    if(m.startMonth===undefined)m.startMonth='';
+    if(m.endMonth===undefined)m.endMonth='';
+  });
   if(!state.recurring)state.recurring=[];
   state.recurring.forEach(r=>{if(r.active===undefined)r.active=true;if(!r.tags)r.tags=[];});
   if(state.monthStartDay===undefined)state.monthStartDay=1;

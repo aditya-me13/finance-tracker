@@ -181,6 +181,7 @@ function boot(){
   mq.addEventListener('change',setGrid);setGrid();
   generateDueRecurring();
   generateDueAutoDebits();
+  generateDueEPF();
   rebuildAll();
   updateRangeDisplay();
   _appBooted=true; // live sync may redraw from now on

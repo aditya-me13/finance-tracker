@@ -187,7 +187,7 @@ async function loadStateFromCloud(){
   startLiveSync();
 }
 
-let state={banks:[],cards:[],cash:{startBalance:0},categories:{expense:[...DEF_EXP],income:[...DEF_INC]},monthlyBudget:0,categoryBudgets:{},transactions:[],investments:{accounts:[],holdings:[]},tags:[],loans:[],recurring:[]};
+let state={banks:[],cards:[],epf:[],cash:{startBalance:0},categories:{expense:[...DEF_EXP],income:[...DEF_INC]},monthlyBudget:0,categoryBudgets:{},transactions:[],investments:{accounts:[],holdings:[]},tags:[],loans:[],recurring:[]};
 function normalizeState(){
   if(!state.banks)state.banks=[];
   if(!state.cards)state.cards=[];
@@ -209,6 +209,8 @@ function normalizeState(){
   if(!state.investments.holdings)state.investments.holdings=[];
   if(!state.tags)state.tags=[];
   if(!state.loans)state.loans=[];
+  if(!Array.isArray(state.epf))state.epf=[];
+  state.epf.forEach(a=>{if(!a.monthly)a.monthly={enabled:false,employee:0,employer:0,day:0,lastRunDate:''};});
   if(!state.recurring)state.recurring=[];
   state.recurring.forEach(r=>{if(r.active===undefined)r.active=true;if(!r.tags)r.tags=[];});
   if(state.monthStartDay===undefined)state.monthStartDay=1;

@@ -44,7 +44,7 @@ function doSignUp(){
    ft-auth-log     last AUTH_LOG_MAX sign-in / sign-out events on this device, for diagnosis
    ft-session      {uid,email,at,ver,keep}  the current sign-in on this device
    ft-last-account {email}                  shown as "Continue as …" until "Sign in to a different account" */
-const APP_VERSION='34';   // bump together with CACHE_NAME in sw.js (recorded in the auth log)
+const APP_VERSION='35';   // bump together with CACHE_NAME in sw.js (recorded in the auth log)
 const SESSION_EPOCH='1';  // bump only when every device must ask for the password again
 const SESSION_DAYS=15;
 const SESSION_KEY='ft-session',LAST_ACCT_KEY='ft-last-account',AUTH_LOG_KEY='ft-auth-log',AUTH_LOG_MAX=20;
@@ -351,6 +351,8 @@ function confirmDelete(id){
   if(t.type==='expense')desc=`${t.category} — ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   else if(t.type==='income')desc=`${t.category} income — ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   else if(t.type==='invest')desc=`${t.name||'Investment'} — ${fmt(t.amount)} on ${fmtDate(t.date)} (its holding no longer exists)`;
+  else if(t.type==='epf')desc=`EPF ${t.kind==='interest'?'interest':'contribution'} of ${fmt(t.amount)} on ${fmtDate(t.date)}`;
+  else if(t.type==='epfw')desc=`EPF withdrawal of ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   else desc=`Transfer of ${fmt(t.amount)} on ${fmtDate(t.date)}`;
   prepConfirm('Delete transaction?','Delete');
   document.getElementById('confirm-body').textContent=`Delete "${desc}"? You can undo this right after.`;

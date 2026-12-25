@@ -133,6 +133,7 @@ function fillTxnFilterAccOpts(){
   let html='<option value="">All Payment Methods</option><option value="cash">Cash</option>';
   if(state.banks.length)html+='<optgroup label="Bank / UPI">'+state.banks.map(b=>`<option value="bank:${esc(b.id)}">${esc(b.name)}</option>`).join('')+'</optgroup>';
   if(state.cards.length)html+='<optgroup label="Credit Cards">'+state.cards.map(c=>`<option value="cc:${esc(c.id)}">${esc(c.name)}</option>`).join('')+'</optgroup>';
+  if((state.epf||[]).length)html+='<optgroup label="Provident Fund">'+state.epf.map(a=>`<option value="epf:${esc(a.id)}">${esc(a.name)}</option>`).join('')+'</optgroup>';
   html+='<option value="shared">Roommate Split</option>';
   sel.innerHTML=html;
   if(prev&&Array.from(sel.options).some(o=>o.value===prev))sel.value=prev;
@@ -143,10 +144,12 @@ function txnAccKeys(t){
   if(t.type==='income')return[key(t.destType,t.destId)];
   if(t.type==='invest')return[t.sourceKey||''];
   if(t.type==='divest')return[t.destKey||''];
+  if(t.type==='epf')return['epf:'+t.epfId];
+  if(t.type==='epfw')return['epf:'+t.epfId,t.destKey||''];
   return[t.fromKey||'',t.toKey||''];
 }
 /* Type checkboxes (Expense / Income / Transfer / Investment) apply to every log view; remembered on this device */
-const txnKind=t=>t.type==='divest'||t.type==='invest'?'invest':t.type;
+const txnKind=t=>t.type==='divest'||t.type==='invest'||t.type==='epf'||t.type==='epfw'?'invest':t.type;
 const txnTypeShown=t=>txnTypesShown[txnKind(t)]!==false;
 function onTxnTypeToggle(){
   document.querySelectorAll('.type-filter input[data-type]').forEach(cb=>{txnTypesShown[cb.dataset.type]=cb.checked;});
@@ -346,6 +349,16 @@ function buildRow(t,canDel,selectable){
     iconBg='#dcfce7';iconTxt='SL';mainLabel='Sold — '+esc(t.name||'Holding');
     subLabel=`${t.units} units @ ${fmt(t.sellPrice)} &middot; credited to ${trLabel(t.destKey)}`+(typeof t.costBasis==='number'?` &middot; ${(t.amount-t.costBasis)>=0?'gain':'loss'} ${fmt(Math.abs(t.amount-t.costBasis))}`:'');
     amtStr='+'+fmt(t.amount);amtCol='#166534';canDel=false;
+  }else if(t.type==='epf'){
+    iconBg='#fef3c7';iconTxt='PF';
+    mainLabel=t.kind==='interest'?'EPF interest':'EPF contribution';
+    const split=t.kind==='monthly'&&(Number(t.employer)>0)?` &middot; you ${fmt(t.employee)} + employer ${fmt(t.employer)}`:'';
+    subLabel=trLabel('epf:'+t.epfId)+(t.kind==='monthly'?' &middot; auto-credited':'')+split+(t.desc&&!['Monthly contribution','Interest','Contribution'].includes(t.desc)?' &middot; '+esc(t.desc):'');
+    amtStr='+'+fmt(t.amount);amtCol='#b45309';
+  }else if(t.type==='epfw'){
+    iconBg='#fef3c7';iconTxt='PF';mainLabel='EPF withdrawal';
+    subLabel=trLabel('epf:'+t.epfId)+' &rarr; '+trLabel(t.destKey)+(t.desc&&t.desc!=='Withdrawal'?' &middot; '+esc(t.desc):'');
+    amtStr=fmt(t.amount);amtCol='#1d4ed8';
   }else{
     iconBg='#eff6ff';iconTxt='TR';mainLabel='Transfer';
     subLabel=trLabel(t.fromKey)+' &rarr; '+trLabel(t.toKey)+(t.note?' &middot; '+esc(t.note):'');
@@ -384,6 +397,7 @@ function trLabel(key){
   if(k==='bank'){const b=state.banks.find(x=>x.id===id);return b?esc(b.name):'Bank';}
   if(k==='cc'){const c=state.cards.find(x=>x.id===id);return c?esc(c.name):'Card';}
   if(k==='inv'){const a=state.investments.accounts.find(x=>x.id===id);return a?esc(a.name):'Investment';}
+  if(k==='epf'){const a=(state.epf||[]).find(x=>x.id===id);return a?esc(a.name):'EPF';}
   return key;
 }
 function fmtDate(s){

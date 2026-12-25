@@ -165,6 +165,7 @@ function renderSidebar(){
     }).join('');
   renderSplitwiseWidget();
   renderLoansWidget();
+  renderEPFWidget(bal);
   renderRecurringWidget();
 }
 

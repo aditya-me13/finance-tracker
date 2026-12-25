@@ -105,20 +105,20 @@
     <div id="sb-splitwise-body" data-fold-body></div>
   </div>
 
-  <!-- Loans / EMIs -->
-  <div class="sb-sec" data-fold="loans">
-    <div class="sb-head"><button type="button" class="sb-fold" id="sbf-loans" aria-expanded="true" aria-controls="sb-loans" onclick="toggleSbFold('loans')"><svg class="sb-fold-chev" width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg><span class="slabel">Loans / EMIs</span></button><span class="sb-fold-sum num" id="sbsum-loans"></span>
-      <button class="sb-add" onclick="openLoanModal()" aria-label="Add loan or EMI" title="Add loan or EMI"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg></button>
-    </div>
-    <div id="sb-loans" data-fold-body><div style="font-size:.78rem;color:var(--text-muted);padding:3px 8px">No loans yet</div></div>
-  </div>
-
   <!-- Employees' Provident Fund: locked savings, in Net Worth only -->
   <div class="sb-sec" data-fold="epf">
     <div class="sb-head"><button type="button" class="sb-fold" id="sbf-epf" aria-expanded="true" aria-controls="sb-epf" onclick="toggleSbFold('epf')"><svg class="sb-fold-chev" width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg><span class="slabel">Provident Fund</span></button><span class="sb-fold-sum num" id="sbsum-epf"></span>
       <button class="sb-add" onclick="openEPFModal()" aria-label="Add EPF account" title="Add EPF account"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg></button>
     </div>
     <div id="sb-epf" data-fold-body><div style="font-size:.78rem;color:var(--text-muted);padding:3px 8px">No EPF account yet</div></div>
+  </div>
+
+  <!-- Loans / EMIs -->
+  <div class="sb-sec" data-fold="loans">
+    <div class="sb-head"><button type="button" class="sb-fold" id="sbf-loans" aria-expanded="true" aria-controls="sb-loans" onclick="toggleSbFold('loans')"><svg class="sb-fold-chev" width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg><span class="slabel">Loans / EMIs</span></button><span class="sb-fold-sum num" id="sbsum-loans"></span>
+      <button class="sb-add" onclick="openLoanModal()" aria-label="Add loan or EMI" title="Add loan or EMI"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg></button>
+    </div>
+    <div id="sb-loans" data-fold-body><div style="font-size:.78rem;color:var(--text-muted);padding:3px 8px">No loans yet</div></div>
   </div>
 
   <!-- Recurring Transactions -->

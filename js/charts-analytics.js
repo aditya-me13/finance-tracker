@@ -54,7 +54,7 @@ function buildDonut(key,canvasId,legId,labels,data,bgs,fgs,emptyMsg,onPick){
 }
 
 function renderQuickCharts(){
-  const exps=curViewATxns().filter(t=>t.type==='expense'&&!t.splitSettle);
+  const exps=curViewATxns().filter(isSpend);
   if(viewMode==='fy')renderBarChartFY(viewFY,exps);else renderBarChart(viewMK,exps);
   const et={};exps.forEach(e=>{et[e.category]=(et[e.category]||0)+shareAmount(e);});
   const el=Object.keys(et),ed=el.map(l=>et[l]);
@@ -123,8 +123,9 @@ function renderAnalytics(){
   updateRangeDisplay();
   const{from,to}=getRangeDates();
   const allTxns=aTxnsInRange(from,to);
-  const exps=allTxns.filter(t=>t.type==='expense'&&!t.splitSettle);
+  const exps=allTxns.filter(isSpend); // spending only: settlements and "paid for others" left out
   const incs=allTxns.filter(t=>t.type==='income'&&!t.splitSettle);
+  const others=allTxns.filter(isForOthers),othersAmt=others.reduce((s,t)=>s+realAmount(t),0);
   const totalSpent=exps.reduce((s,t)=>s+realAmount(t),0);
   const totalInc=incs.reduce((s,t)=>s+Number(t.amount),0);
   const surplus=totalInc-totalSpent;
@@ -132,7 +133,7 @@ function renderAnalytics(){
   const frontedForOthers=exps.filter(t=>t.shared&&t.acType!=='shared').reduce((s,t)=>s+Math.max(0,(Number(t.amount)||0)-shareAmount(t)),0);
   const owedToOthers=exps.filter(t=>t.acType==='shared').reduce((s,t)=>s+shareAmount(t),0);
 
-  renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers);
+  renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,others.length,othersAmt);
   renderBvaChart(exps,from,to);
   renderAnExpDonut(exps);
   renderAnIncDonut(incs);
@@ -145,7 +146,7 @@ function renderAnalytics(){
   if(anDrillSpec)renderAnDrill(); // keep an open payments panel in step with the range / new data
 }
 
-function renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers){
+function renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,othersN,othersAmt){
   const avgDay=(()=>{
     if(!exps.length)return 0;
     const{from,to}=getRangeDates();
@@ -162,12 +163,17 @@ function renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,fronted
     {label:'Fronted for Roommates',val:fmt(frontedForOthers),color:'#1d4ed8',sub:'Paid by you, not yet settled'},
     {label:'Owed via Splitwise',val:fmt(owedToOthers),color:'#d97706',sub:'Their spend — still your share'},
   ];
-  document.getElementById('an-stat-tiles').innerHTML=tiles.map(({label,val,color,sub})=>`
-    <div class="stat-tile">
+  // Gifts, family tickets etc.: left out of every figure above. Shown only when the range has some; click to list them
+  if(othersN)tiles.push({label:'Paid for Others',val:fmt(othersAmt),color:'#c2410c',sub:`${othersN} payment${othersN===1?'':'s'} · not counted above`,
+    pick:{kind:'others',via:'Paid for others'}});
+  const wrap=document.getElementById('an-stat-tiles');
+  wrap.innerHTML=tiles.map(({label,val,color,sub,pick},i)=>`
+    <div class="stat-tile${pick?' an-pick':''}"${pick?` data-i="${i}" role="button" tabindex="0" title="Show these payments"`:''}>
       <div class="slabel">${label}</div>
       <div class="val" style="color:${color}">${val}</div>
       <div class="delta" style="color:var(--text-muted)">${sub}</div>
     </div>`).join('');
+  anBindPickList(wrap,i=>openAnDrill(tiles[i].pick));
 }
 
 function renderBvaChart(exps,from,to){
@@ -226,7 +232,7 @@ function renderCashflowChart(from,to,surplus){
   all.filter(t=>t.date>=from&&t.date<=to).forEach(t=>mkSet.add(mkOf(t.date)));
   const months=Array.from(mkSet).sort();
   const incData=months.map(mk=>(byMK[mk]||[]).filter(t=>t.type==='income'&&!t.splitSettle).reduce((s,t)=>s+Number(t.amount),0));
-  const expData=months.map(mk=>(byMK[mk]||[]).filter(t=>t.type==='expense'&&!t.splitSettle).reduce((s,t)=>s+Number(t.amount),0));
+  const expData=months.map(mk=>(byMK[mk]||[]).filter(isSpend).reduce((s,t)=>s+Number(t.amount),0));
   const empty=document.getElementById('an-cashflow-empty');
   const surEl=document.getElementById('cashflow-surplus');
   surEl.textContent=`Net: ${fmt(surplus)}`;surEl.style.color=surplus>=0?'#166534':'#ef4444';
@@ -252,7 +258,7 @@ function renderCashflowChart(from,to,surplus){
 function renderHistChart(){
   const all=analyticsTxns();
   const allMKs=new Set();
-  all.filter(t=>t.type==='expense').forEach(t=>allMKs.add(mkOf(t.date)));
+  all.filter(isSpend).forEach(t=>allMKs.add(mkOf(t.date)));
   const months=Array.from(allMKs).sort();
   const empty=document.getElementById('an-hist-empty');
   if(!months.length){empty.classList.remove('hidden');destroyChart('hist');return;}
@@ -261,7 +267,7 @@ function renderHistChart(){
   const showCash=document.getElementById('hf-cash').checked;
   const showCC=document.getElementById('hf-cc').checked;
   const showShared=document.getElementById('hf-shared')?.checked;
-  const mkExps=mk=>all.filter(t=>t.type==='expense'&&!t.splitSettle&&mkOf(t.date)===mk);
+  const mkExps=mk=>all.filter(t=>isSpend(t)&&mkOf(t.date)===mk);
   const shortLbl=mkShortLabel;
   const ds=[];
   if(showBank)ds.push({acType:'bank',label:'Bank/UPI',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='bank').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(59,130,246,.75)',borderColor:'#3b82f6',borderWidth:2,borderRadius:4,stack:'s'});
@@ -423,7 +429,9 @@ const anRangeLabel=(from,to)=>from===to?fmtDMY(from):`${fmtDMY(from)} – ${fmtD
 /* {title, sub, txns, amt, basis} for a spec, using each chart's own rules */
 function anDrillData(sp){
   const{from,to}=getRangeDates();
-  const exp=t=>t.type==='expense'&&!t.splitSettle;
+  const exp=isSpend;
+  if(sp.kind==='others')return{title:'Paid for others',sub:anRangeLabel(from,to),amt:realAmount,basis:'full amount paid · not counted as your spending',
+    txns:aTxnsInRange(from,to).filter(isForOthers)};
   if(sp.kind==='expCat')return{title:sp.cat,sub:anRangeLabel(from,to),amt:shareAmount,basis:'your share',
     txns:aTxnsInRange(from,to).filter(t=>exp(t)&&t.category===sp.cat)};
   if(sp.kind==='incCat')return{title:sp.cat+' income',sub:anRangeLabel(from,to),amt:t=>Number(t.amount)||0,basis:'amount received',
@@ -434,7 +442,7 @@ function anDrillData(sp){
   if(sp.kind==='cashflow'){
     const inc=sp.flow==='income';
     return{title:inc?'Income':'Expenses',sub:mkLbl,amt:t=>Number(t.amount)||0,basis:inc?'amount received':'full amount paid',
-      txns:analyticsTxns().filter(t=>mkOf(t.date)===sp.mk&&t.type===(inc?'income':'expense')&&!t.splitSettle)};
+      txns:analyticsTxns().filter(t=>mkOf(t.date)===sp.mk&&(inc?t.type==='income'&&!t.splitSettle:isSpend(t)))};
   }
   if(sp.kind==='hist')return{title:sp.label+' spending',sub:mkLbl,amt:shareAmount,basis:'your share',
     txns:analyticsTxns().filter(t=>mkOf(t.date)===sp.mk&&exp(t)&&t.acType===sp.acType)};

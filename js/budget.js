@@ -7,11 +7,11 @@ function spendPeriod(){
   return{...r,label:mkLabel(mk),months:1,isFY:false,isCurrent:mk===curMK()};
 }
 /* Expenses counted by budgets & category spend: your share (shareAmount), spread parts placed in
-   their own cycle, Splitwise settlements excluded (their cost is already counted on the original bill).
+   their own cycle, Splitwise settlements and "paid for others" excluded (see isSpend).
    cats = null for all categories, else an array of category names. */
 function spendExps(cats){const{from,to}=spendPeriod();return calcExps(cats,from,to);}
 function calcExps(cats,from,to){
-  return aTxnsInRange(from,to).filter(t=>t.type==='expense'&&!t.splitSettle&&(!cats||cats.includes(t.category)));
+  return aTxnsInRange(from,to).filter(t=>isSpend(t)&&(!cats||cats.includes(t.category)));
 }
 const sumShare=list=>list.reduce((s,t)=>s+shareAmount(t),0);
 /* Small ↗ button that opens the transactions a figure was calculated from */
@@ -129,7 +129,7 @@ function renderWeekly(){
   const rows=Array.from({length:7},(_,i)=>{
     const dd=new Date(mon);dd.setDate(mon.getDate()+i);
     const key=dateToStr(dd);
-    const total=state.transactions.filter(t=>t.type==='expense'&&t.date===key).reduce((s,t)=>s+shareAmount(t),0);
+    const total=state.transactions.filter(t=>isSpend(t)&&t.date===key).reduce((s,t)=>s+shareAmount(t),0);
     return{label:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i],date:dd,total};
   });
   const maxV=Math.max(...rows.map(r=>r.total),1),now=new Date();now.setHours(0,0,0,0);

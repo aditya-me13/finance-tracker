@@ -36,6 +36,15 @@ function renderDueThisMonthWidget(bal){
       items.push({kind:'Recurring',name:r.name,label:`${r.type==='income'?'Expected':'Scheduled'} ${when} · ${fmtDate(nextDueStr)}`,status,amount:amt,due:nextDue});
     }
   });
+  // Ongoing SIPs: the next installment, from 3 days before (it is deducted automatically on the day)
+  (state.investments.holdings||[]).forEach(h=>{
+    if(!h.sipAuto)return;
+    const nx=sipAutoNext(h);if(!nx)return;
+    const due=new Date(nx.date+'T00:00:00'),diffDays=Math.round((due-startToday)/86400000);
+    if(diffDays>3)return;
+    const when=diffDays<=0?'today':diffDays===1?'tomorrow':`in ${diffDays}d`;
+    items.push({kind:'SIP',name:h.name,label:`Installment ${nx.n} of ${h.durationMonths} ${when} · ${fmtDate(nx.date)}`,status:diffDays<=0?'urgent':'soon',amount:Number(h.monthlyAmount)||0,due});
+  });
   if(!items.length){sec.style.display='none';return;}
   sec.style.display='block';
   items.sort((a,b)=>a.due-b.due);

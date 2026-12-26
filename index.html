@@ -130,7 +130,7 @@
   <!-- Notes & notifications: one panel, notes first (chat-style bubbles), then what's due. Not collapsible -->
   <div class="sb-feed" id="sb-feed">
     <div id="sb-notes-sec">
-      <div class="sb-head"><span class="slabel" style="color:#166534">Notes</span><span class="num" id="sb-notes-count" style="font-size:.72rem;color:var(--text-muted)"></span></div>
+      <div class="sb-head"><span class="slabel sb-h-note">Notes</span><span class="num" id="sb-notes-count" style="font-size:.72rem;color:var(--text-muted)"></span></div>
       <div id="sb-notes-list"></div>
       <div id="sb-notes-add" class="sb-note-add">
         <textarea id="note-new" class="sb-note-in" rows="1" maxlength="500" placeholder="Write a note…" aria-label="New note" oninput="noteAutosize(this)" onkeydown="noteKey(event,null)"></textarea>
@@ -140,7 +140,7 @@
     </div>
     <!-- Reminders: what's due soon (cards, loans, recurring, SIPs) -->
     <div id="sb-duewidget-sec" style="display:none">
-      <div class="sb-head"><span class="slabel" style="color:#ef4444">Reminders</span></div>
+      <div class="sb-head"><span class="slabel sb-h-rem">Reminders</span></div>
       <div id="sb-duewidget-body"></div>
     </div>
   </div>

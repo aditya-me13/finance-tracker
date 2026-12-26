@@ -81,19 +81,25 @@ select.pl{min-width:0}
 /* ── Notes & notifications panel ─────────────────────────────
    One panel: Notes (green heading) first, then Reminders (red heading). Both are the same chat
    bubbles: the Liquid Cash box colour (#1c1917), white text, a tail at the bottom left, and a thin
-   accent stripe inside the left edge in their heading's colour (--bub-c: #166534 for notes, #ef4444 for reminders). Notes carry
-   their time and edit/delete; reminders a bell (red when due today or overdue, amber when soon), the
-   kind and when it's due. Each new item pops in from the left like an incoming message (.msg-in),
+   accent stripe inside the left edge. Colours are the Liquid Cash amount's matte green and red: the
+   stripes use its exact #86efac / #fca5a5 (bubble and box are the same surface, so they look the same
+   as the amount in both modes; dark mode shows them as #004603 / #8c3535). The headings sit on the
+   panel instead, so they get the same matte pair tuned to stay readable there. Notes carry
+   their time and edit/delete; reminders the kind and when it's due. Each new item pops in from the left like an incoming message (.msg-in),
    staggered top to bottom. */
 .sb-feed{margin:0 11px 18px;padding:10px 10px 8px;border-radius:12px;background:#faf9f7;border:1px solid #ebe9e6}
 .sb-feed .sb-head{padding:0 2px}
+.sb-feed{--note-c:#004603;--rem-c:#8c3535}           /* light mode: the matte pair as dark mode shows the amount */
+html.dark .sb-feed{--note-c:#509d6a;--rem-c:#e48080} /* dark mode: shows as a matte #3d8a57 / #b85454 on the dark panel */
+.sb-feed .sb-head .sb-h-note{color:var(--note-c)}
+.sb-feed .sb-head .sb-h-rem{color:var(--rem-c)}
 #sb-duewidget-sec{margin-top:12px;padding-top:10px;border-top:1px solid #ebe9e6}
 @keyframes msgIn{0%{opacity:0;transform:translate(-14px,8px) scale(.82)}60%{opacity:1;transform:translate(2px,-1px) scale(1.02)}100%{opacity:1;transform:none}}
 .msg-in{animation:msgIn .42s cubic-bezier(.2,.8,.3,1) both;transform-origin:0 100%}
 /* Notes: chat bubbles */
 #sb-notes-list{display:flex;flex-direction:column;gap:6px}
 #sb-notes-list:not(:empty){margin-bottom:8px}
-.sb-note{--bub-c:#166534;position:relative;display:flex;align-items:flex-start;margin-left:8px;padding:7px 6px 6px 16px;border-radius:14px 14px 14px 0;background:#1c1917;transition:background .15s}
+.sb-note{--bub-c:#86efac;position:relative;display:flex;align-items:flex-start;margin-left:8px;padding:7px 6px 6px 16px;border-radius:14px 14px 14px 0;background:#1c1917;transition:background .15s}
 /* tail (::before) and accent stripe (::after) */
 .sb-note::before{content:'';position:absolute;left:-6px;bottom:0;width:6px;height:10px;background:inherit;clip-path:polygon(100% 0,100% 100%,0 100%)}
 .sb-note::after{content:'';position:absolute;left:6px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--bub-c)}
@@ -122,11 +128,8 @@ select.pl{min-width:0}
 .sb-note-in:placeholder-shown+.sb-note-send{width:0;margin-left:0;opacity:0;transform:scale(.5);pointer-events:none}
 /* Reminders: the same bubble as a note */
 #sb-duewidget-body{display:flex;flex-direction:column;gap:6px}
-.sb-due{--bub-c:#ef4444;gap:7px;padding-right:11px}
+.sb-due{--bub-c:#fca5a5;gap:7px;padding-right:11px}
 .sb-due .sb-note-txt{white-space:normal}
-.sb-due-bell{flex-shrink:0;margin-top:2px;color:rgba(255,255,255,.6)}
-.sb-due.urgent .sb-due-bell{color:#fca5a5}
-.sb-due.soon .sb-due-bell{color:#fcd34d}
 .sb-due-name{font-weight:600}
 .sb-due-kind{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.14);color:rgba(255,255,255,.85);font-size:.62rem;font-weight:500;line-height:1.5;vertical-align:1px}
 .sb-due-meta{margin-top:2px;font-size:.72rem;color:rgba(255,255,255,.7)}

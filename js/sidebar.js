@@ -54,11 +54,10 @@ function renderDueThisMonthWidget(bal,base=0){
   sec.style.display='block';
   items.sort((a,b)=>a.due-b.due);
   const keyOf=it=>`${it.kind}|${it.name}|${dateToStr(it.due)}`;
-  // Same bubble as a note: bell (red when due today or overdue, amber when soon), name, kind, when · amount
+  // Same bubble as a note: name, kind, when · amount (urgent = due today or overdue)
   const row=(it,anim)=>{
     const urgent=it.status==='overdue'||it.status==='urgent';
     return`<div class="sb-note sb-due ${urgent?'urgent':'soon'}${anim?' msg-in':''}"${anim?` style="animation-delay:${anim-1}ms"`:''}>`
-      +`<svg class="sb-due-bell" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>`
       +`<div class="sb-note-txt"><span class="sb-due-name">${esc(it.name)}</span><span class="sb-due-kind">${it.kind}</span>`
       +`<div class="sb-due-meta">${it.label}${it.amount?` &middot; ${fmt(it.amount)}`:''}</div></div></div>`;
   };

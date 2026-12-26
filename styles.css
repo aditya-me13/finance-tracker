@@ -78,33 +78,58 @@ select.pl{min-width:0}
 .sb-amt.neg{color:#ef4444}
 .sb-add{width:24px;height:24px;border-radius:4px;border:1.5px dashed #d6d3d1;background:none;cursor:pointer;color:#c4bfba;display:flex;align-items:center;justify-content:center;transition:all .15s}
 .sb-add:hover{border-color:#78716c;color:#57534e}
-/* Sidebar notes: the Liquid Cash box colour (#1c1917) at 78% opacity: translucent dark cards with white
-   text in light mode, light ones with dark text in dark mode (html.dark inverts the page). They stand out
-   from the plain account rows without being as heavy as the box; edit/delete appear on hover. */
+/* ── Notes & notifications panel ─────────────────────────────
+   One panel: Notes (green heading) first, then Reminders (red heading). Both are the same chat
+   bubbles: the Liquid Cash box colour (#1c1917), white text, a tail at the bottom left, and a thin
+   accent stripe inside the left edge in their heading's colour (--bub-c: #166534 for notes, #ef4444 for reminders). Notes carry
+   their time and edit/delete; reminders a bell (red when due today or overdue, amber when soon), the
+   kind and when it's due. Each new item pops in from the left like an incoming message (.msg-in),
+   staggered top to bottom. */
+.sb-feed{margin:0 11px 18px;padding:10px 10px 8px;border-radius:12px;background:#faf9f7;border:1px solid #ebe9e6}
+.sb-feed .sb-head{padding:0 2px}
+#sb-duewidget-sec{margin-top:12px;padding-top:10px;border-top:1px solid #ebe9e6}
+@keyframes msgIn{0%{opacity:0;transform:translate(-14px,8px) scale(.82)}60%{opacity:1;transform:translate(2px,-1px) scale(1.02)}100%{opacity:1;transform:none}}
+.msg-in{animation:msgIn .42s cubic-bezier(.2,.8,.3,1) both;transform-origin:0 100%}
+/* Notes: chat bubbles */
 #sb-notes-list{display:flex;flex-direction:column;gap:6px}
 #sb-notes-list:not(:empty){margin-bottom:8px}
-.sb-note{display:flex;align-items:flex-start;padding:8px 6px 8px 11px;border-radius:9px;background:rgba(28,25,23,.78);transition:background .15s}
-.sb-note:hover,.sb-note:focus-within{background:rgba(28,25,23,.84)}
-.sb-note-txt{flex:1;min-width:0;font-size:.78rem;color:rgba(255,255,255,.92);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.sb-note{--bub-c:#166534;position:relative;display:flex;align-items:flex-start;margin-left:8px;padding:7px 6px 6px 16px;border-radius:14px 14px 14px 0;background:#1c1917;transition:background .15s}
+/* tail (::before) and accent stripe (::after) */
+.sb-note::before{content:'';position:absolute;left:-6px;bottom:0;width:6px;height:10px;background:inherit;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.sb-note::after{content:'';position:absolute;left:6px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--bub-c)}
+.sb-note:hover,.sb-note:focus-within{background:#292524}
+.sb-note-txt{flex:1;min-width:0;font-size:.78rem;color:rgba(255,255,255,.92);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.sb-note-time{float:right;margin:5px 0 -2px 10px;font-size:.6rem;line-height:1;color:rgba(255,255,255,.5);white-space:nowrap}
 .sb-note .btn-i{flex-shrink:0;min-height:22px;padding:0!important;width:0;min-width:0;opacity:0;overflow:hidden;color:rgba(255,255,255,.62);transition:opacity .15s,width .15s}
 .sb-note:hover .btn-i,.sb-note:focus-within .btn-i{width:22px;min-width:22px;opacity:1}
 .sb-note:hover .btn-i:first-of-type,.sb-note:focus-within .btn-i:first-of-type{margin-left:4px}
 .sb-note .btn-i:hover{background:rgba(255,255,255,.12);color:#fff}
 .sb-note .btn-i.danger:hover{color:#fca5a5}
-.sb-note.editing{padding:6px}
-.sb-note.editing .sb-note-in{border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;box-shadow:none}
+.sb-note.editing{padding:6px 6px 6px 15px}
+.sb-note.editing .sb-note-in{border:1.5px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.08);color:#fff;box-shadow:none}
 .sb-note.editing .sb-note-in:focus{border-color:rgba(255,255,255,.42)}
 .sb-note.editing .btn-g{background:transparent;border-color:rgba(255,255,255,.28);color:rgba(255,255,255,.88)}
 .sb-note.editing .btn-g:hover{background:rgba(255,255,255,.1);color:#fff}
 .sb-note.editing .btn-p{background:#fff;color:#1c1917;border-color:#fff}
 .sb-note.editing .btn-p:hover{background:#e7e5e4}
-.sb-note-add{display:flex;gap:6px;align-items:flex-start}
-.sb-note-in{flex:1;width:100%;min-width:0;display:block;resize:none;overflow-y:auto;font-family:'DM Sans',sans-serif;font-size:.78rem;line-height:1.45;padding:7px 10px;border:1.5px dashed #d6d3d1;border-radius:9px;background:transparent;color:#1c1917;outline:none;max-height:160px;transition:border-color .15s,background .15s,box-shadow .15s}
+/* Message box: the send button pops in once something is typed (Enter works too) */
+.sb-note-add{display:flex;align-items:flex-end}
+.sb-note-in{flex:1;width:100%;min-width:0;display:block;resize:none;overflow-y:auto;font-family:'DM Sans',sans-serif;font-size:.78rem;line-height:1.45;padding:7px 12px;border:1.5px solid #e7e5e4;border-radius:17px;background:#fff;color:#1c1917;outline:none;max-height:160px;transition:border-color .15s,box-shadow .15s}
 .sb-note-in::placeholder{color:#a8a29e}
-.sb-note-in:hover{border-color:#a8a29e}
-.sb-note-in:focus{border-style:solid;border-color:#78716c;background:#fff;box-shadow:0 0 0 3px rgba(28,25,23,.07)}
-/* the Add button appears once something is typed (Enter works too) */
-.sb-note-in:placeholder-shown+.sb-note-addbtn{display:none}
+.sb-note-in:focus{border-color:#a8a29e;box-shadow:0 0 0 3px rgba(28,25,23,.06)}
+.sb-note-send{flex-shrink:0;width:32px;height:32px;margin-left:6px;border-radius:50%;border:none;background:#1c1917;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;transition:width .18s,margin .18s,opacity .18s,transform .18s,background .15s}
+.sb-note-send:hover{background:#292524}
+.sb-note-in:placeholder-shown+.sb-note-send{width:0;margin-left:0;opacity:0;transform:scale(.5);pointer-events:none}
+/* Reminders: the same bubble as a note */
+#sb-duewidget-body{display:flex;flex-direction:column;gap:6px}
+.sb-due{--bub-c:#ef4444;gap:7px;padding-right:11px}
+.sb-due .sb-note-txt{white-space:normal}
+.sb-due-bell{flex-shrink:0;margin-top:2px;color:rgba(255,255,255,.6)}
+.sb-due.urgent .sb-due-bell{color:#fca5a5}
+.sb-due.soon .sb-due-bell{color:#fcd34d}
+.sb-due-name{font-weight:600}
+.sb-due-kind{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.14);color:rgba(255,255,255,.85);font-size:.62rem;font-weight:500;line-height:1.5;vertical-align:1px}
+.sb-due-meta{margin-top:2px;font-size:.72rem;color:rgba(255,255,255,.7)}
 /* Sidebar row actions: revealed on hover / keyboard focus so names and amounts get the room.
    They stay in the tab order (width 0, not display:none) and expand when focused. */
 .sb-item .btn-i{min-height:24px;padding:0!important;width:0;min-width:0;opacity:0;overflow:hidden;transition:opacity .15s,width .15s}
@@ -170,9 +195,6 @@ select.pl{width:100%;border:1.5px solid #e7e5e4;border-radius:9px;padding:9px 11
 .due-urgent{background:#fee2e2;color:#be123c}
 .due-overdue{background:#fca5a5;color:#7f1d1d}
 /* Reminder banner */
-.reminder-banner{border-radius:10px;padding:11px 14px;display:flex;align-items:flex-start;gap:10px;font-size:.82rem}
-.reminder-banner.urgent{background:#fff1f2;border:1px solid #fecdd3}
-.reminder-banner.soon{background:#fffbeb;border:1px solid #fde68a}
 /* Date range picker */
 .range-btn{padding:5px 11px;border-radius:7px;font-size:.78rem;font-weight:500;cursor:pointer;border:1.5px solid #e7e5e4;background:#fff;color:#57534e;font-family:'DM Sans',sans-serif;transition:all .15s}
 .range-btn.active{background:#1c1917;color:#fff;border-color:#1c1917}

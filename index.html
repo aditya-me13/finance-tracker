@@ -127,21 +127,22 @@
     <div id="sb-recurring-body" data-fold-body></div>
   </div>
 
-  <!-- Notes: up to 10 short notes. Not collapsible -->
-  <div class="sb-sec" id="sb-notes-sec">
-    <div class="sb-head"><span class="slabel">Notes</span><span class="num" id="sb-notes-count" style="font-size:.72rem;color:var(--text-muted)"></span></div>
-    <div id="sb-notes-list"></div>
-    <div id="sb-notes-add" class="sb-note-add">
-      <textarea id="note-new" class="sb-note-in" rows="1" maxlength="500" placeholder="Add a note…" aria-label="New note" oninput="noteAutosize(this)" onkeydown="noteKey(event,null)"></textarea>
-      <button type="button" class="btn-g sb-note-addbtn" style="padding:6px 11px;font-size:.78rem;flex-shrink:0" onclick="addNote()">Add</button>
+  <!-- Notes & notifications: one panel, notes first (chat-style bubbles), then what's due. Not collapsible -->
+  <div class="sb-feed" id="sb-feed">
+    <div id="sb-notes-sec">
+      <div class="sb-head"><span class="slabel" style="color:#166534">Notes</span><span class="num" id="sb-notes-count" style="font-size:.72rem;color:var(--text-muted)"></span></div>
+      <div id="sb-notes-list"></div>
+      <div id="sb-notes-add" class="sb-note-add">
+        <textarea id="note-new" class="sb-note-in" rows="1" maxlength="500" placeholder="Write a note…" aria-label="New note" oninput="noteAutosize(this)" onkeydown="noteKey(event,null)"></textarea>
+        <button type="button" class="sb-note-send" onclick="addNote()" title="Add note (Enter)" aria-label="Add note"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg></button>
+      </div>
+      <p id="sb-notes-full" class="hidden" style="font-size:.72rem;color:var(--text-muted);padding:2px 4px 0">10 of 10 notes. Delete one to add another.</p>
     </div>
-    <p id="sb-notes-full" class="hidden" style="font-size:.72rem;color:var(--text-muted);padding:2px 8px 0">10 of 10 notes. Delete one to add another.</p>
-  </div>
-
-  <!-- Due This Month (unified: CC + Loans + Recurring) -->
-  <div class="sb-sec" id="sb-duewidget-sec" style="display:none">
-    <div class="sb-head"><span class="slabel" style="color:#ef4444">Due This Month</span></div>
-    <div id="sb-duewidget-body"></div>
+    <!-- Reminders: what's due soon (cards, loans, recurring, SIPs) -->
+    <div id="sb-duewidget-sec" style="display:none">
+      <div class="sb-head"><span class="slabel" style="color:#ef4444">Reminders</span></div>
+      <div id="sb-duewidget-body"></div>
+    </div>
   </div>
 
   <!-- Quick Calculator -->
@@ -250,7 +251,7 @@
                     </select>
                     <label for="e-recur-remind" class="slabel ef-l" style="margin-top:9px">Remind Me</label>
                     <select id="e-recur-remind" class="pl" onchange="updateMoreOptsSummary('expense')"><option value="0">Don't remind me</option><option value="1">1 day before</option><option value="2" selected>2 days before</option><option value="3">3 days before</option><option value="5">5 days before</option><option value="7">7 days before</option></select>
-                    <p class="ef-hint">Logged now, then automatically on schedule. Reminders show under "Due This Month" (not for daily rules).</p>
+                    <p class="ef-hint">Logged now, then automatically on schedule. They also show in the sidebar under "Reminders" (not for daily rules).</p>
                   </div>
                 </div>
                 <div class="ef-field">
@@ -305,7 +306,7 @@
                     </select>
                     <label for="i-recur-remind" class="slabel ef-l" style="margin-top:9px">Remind Me</label>
                     <select id="i-recur-remind" class="pl" onchange="updateMoreOptsSummary('income')"><option value="0">Don't remind me</option><option value="1">1 day before</option><option value="2" selected>2 days before</option><option value="3">3 days before</option><option value="5">5 days before</option><option value="7">7 days before</option></select>
-                    <p class="ef-hint">Logged now, then automatically on schedule. Reminders show under "Due This Month" (not for daily rules).</p>
+                    <p class="ef-hint">Logged now, then automatically on schedule. They also show in the sidebar under "Reminders" (not for daily rules).</p>
                   </div>
                 </div>
                 <div class="ef-field">

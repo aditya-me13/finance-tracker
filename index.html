@@ -30,7 +30,7 @@
       <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#fff" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01M4 19h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
     </span>
     <span style="font-weight:600;font-size:.875rem">Finance Tracker</span>
-    <span id="app-semver" style="font-size:.68rem;font-weight:500;color:var(--text-muted);margin-left:2px" title="App version">v3.16.0</span>
+    <span id="app-semver" style="font-size:.68rem;font-weight:500;color:var(--text-muted);margin-left:2px" title="App version">v3.17.0</span>
     <svg class="brand-chev" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M9 4v16"/></svg>
   </button>
   <nav class="nav-tabs" aria-label="Main">
@@ -194,7 +194,7 @@
               <div class="fw"><input id="e-desc" class="fi" type="text" placeholder="e.g. Lunch at cafe"/></div>
             </div>
             <details class="more-opts" id="e-more">
-              <summary><span class="more-title"><svg class="more-chev" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>Additional options</span><span class="more-sum" id="e-more-sum">Split · Tags · Repeat · Spread</span></summary>
+              <summary><span class="more-title"><svg class="more-chev" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>Additional options</span><span class="more-sum" id="e-more-sum">Split · For others · Tags · Repeat · Spread</span></summary>
               <div class="more-body">
                 <!-- Roommate Split -->
                 <div class="ef-field">
@@ -216,6 +216,11 @@
                     <p id="e-split-fronted-note" class="ef-hint">The full <b>Total Bill Amount</b> still leaves your account below — only "My Share" counts toward your category spend &amp; budgets.</p>
                     <p id="e-split-owed-note" class="ef-hint hidden">Enter the <b>Total Bill Amount</b> someone else paid above, and your <b>My Share</b> below. Nothing is deducted from any account — settle it later via "Settle Up".</p>
                   </div>
+                </div>
+                <!-- Paid for others: debited, but not counted as your spending -->
+                <div class="ef-field">
+                  <label class="ef-check"><input type="checkbox" id="e-others-toggle" onchange="toggleForOthers()"/>Paid for others (not my spending)</label>
+                  <p id="e-others-note" class="ef-hint hidden">For gifts, family members' tickets and other money you don't expect back. The full amount still leaves the account or card above, but it stays out of your budgets, charts and analytics.</p>
                 </div>
                 <div class="ef-field">
                   <div class="slabel ef-l" id="lbl-9">Tags</div>
@@ -432,6 +437,7 @@
             <span id="txn-bulk-count" style="font-size:.82rem;font-weight:600;color:#1d4ed8"></span>
             <button class="btn-g" style="padding:5px 10px;font-size:.78rem;background:#fff" onclick="openBulkRecatModal()">Recategorize</button>
             <button class="btn-g" style="padding:5px 10px;font-size:.78rem;background:#fff" onclick="openBulkTagModal()">Tag</button>
+            <button class="btn-g" id="txn-bulk-others" style="padding:5px 10px;font-size:.78rem;background:#fff" title="Still paid from the account, but left out of budgets, charts and analytics" onclick="bulkToggleForOthers()">Paid for Others</button>
             <button class="btn-danger" style="padding:5px 10px;font-size:.78rem" onclick="bulkDeleteSelected()">Delete Selected</button>
             <button style="margin-left:auto;font-size:.78rem;color:#1d4ed8;background:none;border:none;cursor:pointer;font-weight:500" onclick="clearBulkSelection()">Clear Selection</button>
           </div>
@@ -1127,6 +1133,7 @@
         <div class="fw"><div class="fp">₹</div><input id="re-share" class="fi" type="number" min="0" step="0.01" placeholder="0.00"/></div></div>
       <div><label for="re-cat" class="slabel" style="margin-bottom:4px">Category</label>
         <select id="re-cat" class="pl"></select></div>
+      <div id="re-others-wrap" class="hidden"><label class="ef-check"><input type="checkbox" id="re-others"/>Paid for others (not my spending)</label></div>
       <div><label for="re-desc" class="slabel" style="margin-bottom:4px">Description</label>
         <div class="fw"><input id="re-desc" class="fi" type="text" placeholder="e.g. Netflix subscription"/></div></div>
       <p class="ef-hint" style="margin:0" id="re-hint">Changes apply to future payments only. Entries already logged stay as they are.</p>
@@ -1371,6 +1378,8 @@
         <div class="fw"><div class="fp">₹</div><input id="et-share" class="fi" type="number" min="0" step="0.01" placeholder="0.00"/></div></div>
       <div id="et-cat-wrap"><label for="et-cat" class="slabel" style="margin-bottom:4px">Category</label><select id="et-cat" class="pl"></select></div>
       <div id="et-spread-wrap" class="hidden"><label for="et-spread" class="slabel" style="margin-bottom:4px">Spread Cost Over</label><select id="et-spread" class="pl"><option value="1">No — this month only</option><option value="2">2 months</option><option value="3">3 months (quarterly)</option><option value="4">4 months</option><option value="6">6 months (half-yearly)</option><option value="12">12 months (yearly)</option></select></div>
+      <div id="et-others-wrap" class="hidden"><label class="ef-check"><input type="checkbox" id="et-others"/>Paid for others (not my spending)</label>
+        <p class="ef-hint">Still paid from the account, but left out of budgets, charts and analytics.</p></div>
       <div id="et-acc-wrap" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div><label for="et-actype" class="slabel" style="margin-bottom:4px">Account Type</label>
           <select id="et-actype" class="pl" onchange="fillEditInst()"><option value="bank">Bank Account</option><option value="cc">Credit Card</option><option value="cash">Cash</option></select></div>

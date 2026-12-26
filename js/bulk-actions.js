@@ -31,6 +31,8 @@ function updateBulkBar(){
   if(count>0){
     bar.classList.remove('hidden');
     document.getElementById('txn-bulk-count').textContent=`${count} selected`;
+    const ob=document.getElementById('txn-bulk-others');
+    if(ob)ob.textContent=bulkOthersUnmark()?'Count as My Spending':'Paid for Others';
   }else{
     bar.classList.add('hidden');
   }
@@ -154,4 +156,27 @@ function confirmBulkTag(){
     saveState();closeModal('modal-bulk-tag');bulkSelectedIds.clear();rebuildAll();
     toast(`Removed "${tag}" from ${count} transaction(s)`);
   }
+}
+
+/* ── Bulk "Paid for others" ───────────────────────────────────
+   Marks the selected expenses as paid for someone else (still debited, but out of budgets, charts and
+   analytics). If every eligible one is marked already, the same button counts them as yours again.
+   Split bills and Splitwise settlements are skipped: that money is expected back or already counted. */
+const bulkOthersEligible=()=>state.transactions.filter(t=>bulkSelectedIds.has(t.id)&&t.type==='expense'&&!t.shared&&!t.splitSettle&&t.acType!=='shared');
+function bulkOthersUnmark(){const el=bulkOthersEligible();return el.length>0&&el.every(t=>t.forOthers);}
+function bulkToggleForOthers(){
+  if(!bulkSelectedIds.size){toast('Select at least one transaction');return;}
+  const eligible=bulkOthersEligible();
+  if(!eligible.length){toast('Only plain expenses can be marked (not split bills, income or transfers)');return;}
+  const unmark=eligible.every(t=>t.forOthers);
+  const changed=eligible.filter(t=>!!t.forOthers===unmark),ids=changed.map(t=>t.id);
+  const skipped=bulkSelectedIds.size-eligible.length;
+  changed.forEach(t=>{if(unmark)delete t.forOthers;else t.forOthers=true;});
+  bulkSelectedIds.clear();
+  saveState();rebuildAll();
+  const msg=(unmark?`${ids.length} counted as your spending again`:`${ids.length} marked as paid for others`)+(skipped?` · ${skipped} skipped`:'');
+  showUndoToast(msg,()=>{
+    state.transactions.forEach(t=>{if(ids.includes(t.id)){if(unmark)t.forOthers=true;else delete t.forOthers;}});
+    saveState();rebuildAll();toast('Restored');
+  });
 }

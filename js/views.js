@@ -169,10 +169,10 @@ function clearTxnSearch(){
 }
 function isTxnFilterActive(){return!!(txnFilter.calc||txnFilter.category||txnFilter.from||txnFilter.to||txnFilter.tag||txnFilter.search||txnFilter.account);}
 /* Budget drill-down (txnFilter.calc): the expenses a budget/spend figure counts — Splitwise settlements
-   excluded, and a spread expense included when any of its monthly parts falls in the range */
+   and "paid for others" excluded (isSpend), and a spread expense included when any of its monthly parts falls in the range */
 function calcMatches(t){
   const{cats}=txnFilter.calc,{from,to}=txnFilter;
-  if(t.type!=='expense'||t.splitSettle||(cats&&!cats.includes(t.category)))return false;
+  if(!isSpend(t)||(cats&&!cats.includes(t.category)))return false;
   const n=spreadN(t);
   for(let i=0;i<n;i++){const d=n>1?shiftDateMonths(t.date,i):t.date;if(d>=from&&d<=to)return true;}
   return false;
@@ -192,7 +192,7 @@ function txnMatchesFilter(t){
   if(tag&&!(t.tags||[]).includes(tag))return false;
   if(search){
     const q=search.toLowerCase();
-    const haystack=[t.category,t.desc,String(t.amount),...(t.tags||[])].filter(Boolean).join(' ').toLowerCase();
+    const haystack=[t.category,t.desc,String(t.amount),...(t.tags||[]),isForOthers(t)?'paid for others':''].filter(Boolean).join(' ').toLowerCase();
     if(!haystack.includes(q))return false;
   }
   return true;
@@ -265,8 +265,10 @@ function renderTxnLog(){
     const exps=txns.filter(t=>t.type==='expense'&&!t.splitSettle);
     const expSum=exps.reduce((s,t)=>s+logAmt(t),0),shareSum=exps.reduce((s,t)=>s+shareAmount(t),0);
     const incSum=txns.filter(t=>t.type==='income'&&!t.splitSettle).reduce((s,t)=>s+Number(t.amount),0);
+    const othersSum=txns.filter(isForOthers).reduce((s,t)=>s+realAmount(t),0);
     const parts=[];
     if(expSum)parts.push(`Expenses: ${fmt(expSum)}`);
+    if(othersSum&&!txnFilter.calc)parts.push(`Paid for others: ${fmt(othersSum)}`);
     if(txnFilter.calc){
       // The figure on the budget/spend card: your share, spread parts in this range only
       const counted=sumShare(calcExps(txnFilter.calc.cats,txnFilter.from,txnFilter.to));
@@ -331,6 +333,7 @@ function buildRow(t,canDel,selectable){
       if(al>0.004)splitNote+=` <span style="color:#166534">(${fmt(al)} settled)</span>`;
     }
     if(t.splitSettle)splitNote=` &middot; <span style="color:#7c3aed;font-weight:600">Split settlement — you paid</span>${t.settled?' <span style="color:var(--text-muted)">(settled)</span>':''}`;
+    if(t.forOthers)splitNote+=` &middot; <span style="color:#c2410c;font-weight:600" title="Paid from this account, but not counted in your spending, budgets or charts">paid for others</span>`;
     const sn=spreadN(t);
     if(sn>1)splitNote+=` &middot; <span style="color:#0e7490;font-weight:600" title="Budgets &amp; analytics count ${fmt(shareAmount(t)/sn)} in each of ${sn} months">spread over ${sn} months</span>`;
     subLabel=acLabel(t.acType,t.acId)+splitNote+(t.desc?' &middot; '+esc(t.desc):'');

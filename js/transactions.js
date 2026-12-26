@@ -99,6 +99,9 @@ function openEditTxn(id){
   document.getElementById('et-share').value=isExp&&t.shared?(t.myShare??t.amount):'';
   document.getElementById('et-cat-wrap').classList.toggle('hidden',isTr);
   document.getElementById('et-spread-wrap').classList.toggle('hidden',!(isExp||isInc));
+  // "Paid for others" fits a normal expense; a split bill is money you expect back
+  document.getElementById('et-others-wrap').classList.toggle('hidden',!(isExp&&!t.shared));
+  document.getElementById('et-others').checked=isExp&&!t.shared&&!!t.forOthers;
   if(isExp||isInc){
     const sp=document.getElementById('et-spread'),n=String(spreadN(t));
     if(!Array.from(sp.options).some(o=>o.value===n))sp.insertAdjacentHTML('beforeend',`<option value="${n}">${n} months</option>`);
@@ -157,6 +160,7 @@ function saveEditTxn(){
         if(!accOk(type,inst)){fieldError('et-inst','No account selected');return;}
         t.acType=type;t.acId=inst;
       }
+      if(!t.shared&&document.getElementById('et-others').checked)t.forOthers=true;else delete t.forOthers;
     }else{
       const type=document.getElementById('et-actype').value,inst=type==='cash'?'cash':document.getElementById('et-inst').value;
       if(!accOk(type,inst)){fieldError('et-inst','No account selected');return;}
@@ -341,6 +345,7 @@ function quickTransferIn(accountId){
 let expSplitMode='fronted';
 function toggleSplitPanel(){
   const on=document.getElementById('e-split-toggle').checked;
+  if(on&&document.getElementById('e-others-toggle').checked){document.getElementById('e-others-toggle').checked=false;toggleForOthers();}
   document.getElementById('e-split-panel').classList.toggle('hidden',!on);
   document.getElementById('e-amt-label').textContent=on?'Total Bill Amount (₹)':'Amount (INR)';
   if(on){
@@ -350,6 +355,14 @@ function toggleSplitPanel(){
   }else{
     document.getElementById('e-acc-row').classList.remove('hidden');
   }
+  updateMoreOptsSummary('expense');
+}
+/* "Paid for others": gifts, family tickets etc. Debits the account but stays out of budgets, charts and
+   analytics. A split bill is money you expect back, so the two options switch each other off. */
+function toggleForOthers(){
+  const on=document.getElementById('e-others-toggle').checked;
+  document.getElementById('e-others-note').classList.toggle('hidden',!on);
+  if(on&&document.getElementById('e-split-toggle').checked){document.getElementById('e-split-toggle').checked=false;toggleSplitPanel();}
   updateMoreOptsSummary('expense');
 }
 function setSplitMode(mode){
@@ -389,6 +402,7 @@ function submitExpense(){
   const amt=Number(document.getElementById('e-amt').value),date=document.getElementById('e-date').value;
   const desc=document.getElementById('e-desc').value.trim();
   const isSplit=document.getElementById('e-split-toggle').checked;
+  const forOthers=!isSplit&&document.getElementById('e-others-toggle').checked,othersField=forOthers?{forOthers:true}:{};
   const isRecur=document.getElementById('e-recur-toggle').checked;
   const spread=Number(document.getElementById('e-spread').value)||1,spreadField=spread>1?{spreadMonths:spread}:{};
   if(!amt||amt<=0){fieldError('e-amt','Enter a valid amount');return;}
@@ -413,17 +427,18 @@ function submitExpense(){
     const ai=document.getElementById('e-inst').value;
     if((acType==='bank'&&!state.banks.some(b=>b.id===ai))||(acType==='cc'&&!state.cards.some(c=>c.id===ai))){fieldError('e-inst','No account selected');return;}
     acId=acType==='cash'?'cash':ai;
-    state.transactions.push({id:uid(),date,type:'expense',amount:amt,acType,acId,category:selExpCat,desc,myShare,shared:isSplit,sharedMode:isSplit?'fronted':undefined,settled:isSplit?false:undefined,tags,...spreadField});
+    state.transactions.push({id:uid(),date,type:'expense',amount:amt,acType,acId,category:selExpCat,desc,myShare,shared:isSplit,sharedMode:isSplit?'fronted':undefined,settled:isSplit?false:undefined,tags,...spreadField,...othersField});
   }
   if(isRecur){
     const freq=document.getElementById('e-recur-freq').value,remindDays=Number(document.getElementById('e-recur-remind').value);
-    createRecurringFromEntry({type:'expense',amount:amt,acType,acId,category:selExpCat,desc,myShare,shared:isSplit,sharedMode:isSplit?expSplitMode:undefined,tags,frequency:freq,remindDays,anchorDate:date});
+    createRecurringFromEntry({type:'expense',amount:amt,acType,acId,category:selExpCat,desc,myShare,shared:isSplit,sharedMode:isSplit?expSplitMode:undefined,forOthers,tags,frequency:freq,remindDays,anchorDate:date});
   }
   rememberLastEntry('expense',{acType:document.getElementById('e-actype').value,inst:document.getElementById('e-inst').value,category:selExpCat,date});
   saveState();
-  document.getElementById('e-amt').value='';document.getElementById('e-desc').value='';document.getElementById('e-spread').value='1';updateMoreOptsSummary('expense');
+  document.getElementById('e-amt').value='';document.getElementById('e-desc').value='';document.getElementById('e-spread').value='1';
+  document.getElementById('e-others-toggle').checked=false;toggleForOthers();
   resetSplitPanel();resetRecurToggle('expense');resetTagInputs();
-  rebuildAll();toast(isSplit?'Shared expense logged':'Expense logged');
+  rebuildAll();toast(isSplit?'Shared expense logged':forOthers?'Logged · not counted in your spending':'Expense logged');
 }
 function submitIncome(){
   const amt=Number(document.getElementById('i-amt').value),date=document.getElementById('i-date').value;
@@ -469,6 +484,7 @@ function updateMoreOptsSummary(ctx){
   const parts=[];
   if(ctx==='expense'&&document.getElementById('e-split-toggle')?.checked)
     parts.push(expSplitMode==='owed'?'Split · someone else paid':'Split · I paid');
+  if(ctx==='expense'&&document.getElementById('e-others-toggle')?.checked)parts.push('Paid for others');
   const tags=selTagsFor(ctx);
   if(tags.length)parts.push(tags.length===1?'#'+tags[0]:`${tags.length} tags`);
   if(document.getElementById(p+'-recur-toggle')?.checked){
@@ -477,6 +493,6 @@ function updateMoreOptsSummary(ctx){
   }
   const sp=Number(document.getElementById(p+'-spread')?.value)||1;
   if(sp>1)parts.push(`Spread ${sp} months`);
-  el.textContent=parts.length?parts.join(' · '):(ctx==='expense'?'Split · ':'')+'Tags · Repeat · Spread';
+  el.textContent=parts.length?parts.join(' · '):(ctx==='expense'?'Split · For others · ':'')+'Tags · Repeat · Spread';
   el.classList.toggle('set',parts.length>0);
 }

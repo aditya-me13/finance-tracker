@@ -102,9 +102,10 @@ function renderSidebar(){
 
   renderDueThisMonthWidget(bal);
 
-  const bankTotal=state.banks.reduce((s,b)=>s+(bal.bk[b.id]||0),0);
-  setFoldSum('banks',state.banks.length?fmt(bankTotal):'',bankTotal<0?'neg':'');
-  setFoldSum('cash',fmt(bal.ca),bal.ca<0?'neg':'');
+  // Liquid Money accordion = bank accounts + cash
+  const liquidTotal=state.banks.reduce((s,b)=>s+(bal.bk[b.id]||0),0)+bal.ca;
+  setFoldSum('banks',fmt(liquidTotal),liquidTotal<0?'neg':'');
+  const ls=document.getElementById('sbsum-banks');if(ls)ls.title='Bank accounts + cash';
   const cardDue=state.cards.reduce((s,c)=>s+(bal.cd[c.id]||0),0);
   const anyOverdue=state.cards.some(c=>getCardDueInfo(c,bal).overdue>0);
   setFoldSum('cards',state.cards.length?fmt(cardDue):'',cardDue>0?'neg':'');

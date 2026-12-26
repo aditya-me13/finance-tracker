@@ -435,7 +435,7 @@ html.theme-anim,html.theme-anim *{transition:background-color .3s,color .3s,bord
 .shell.sb-collapsed .sb-resizer{display:none}
 @media(max-width:860px){.sb-resizer{display:none}}
 
-/* ── Sidebar accordions (Bank Accounts, Cash, Credit Cards, Splitwise, Recurring) ── */
+/* ── Sidebar accordions (Liquid Money, Credit Cards, Splitwise, Provident Fund, Loans, Recurring) ── */
 .sb-fold{display:inline-flex;align-items:center;gap:5px;border:none;background:none;padding:3px 4px;margin:-3px -4px;border-radius:6px;cursor:pointer;min-width:0}
 .sb-fold:hover{background:var(--canvas)}
 .sb-fold:hover .slabel{color:var(--text-2)}

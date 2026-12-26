@@ -31,6 +31,7 @@ function createRecurringFromEntry(opts){
     myShare:opts.myShare,
     acType:opts.acType,acId:opts.acId,
     shared:!!opts.shared,sharedMode:opts.sharedMode,
+    ...(opts.forOthers?{forOthers:true}:{}),
     destType:opts.destType,destId:opts.destId,
     category:opts.category,
     desc:opts.desc,
@@ -72,7 +73,7 @@ function generateDueRecurring(){
     let guard=0;
     while(cursor<=todayStr&&guard<500){
       if(r.type==='expense'){
-        state.transactions.push({id:recTxnId('rec',r.id,cursor),date:cursor,type:'expense',amount:r.amount,acType:r.acType,acId:r.acId,category:r.category,desc:r.desc||r.name,myShare:r.myShare!==undefined?r.myShare:r.amount,tags:(r.tags||[]).slice(),recurringId:r.id,...(r.shared?{shared:true,sharedMode:r.sharedMode,settled:false}:{})});
+        state.transactions.push({id:recTxnId('rec',r.id,cursor),date:cursor,type:'expense',amount:r.amount,acType:r.acType,acId:r.acId,category:r.category,desc:r.desc||r.name,myShare:r.myShare!==undefined?r.myShare:r.amount,tags:(r.tags||[]).slice(),recurringId:r.id,...(r.shared?{shared:true,sharedMode:r.sharedMode,settled:false}:{}),...(r.forOthers&&!r.shared?{forOthers:true}:{})});
       }else{
         state.transactions.push({id:recTxnId('rec',r.id,cursor),date:cursor,type:'income',amount:r.amount,destType:r.destType,destId:r.destId,category:r.category,desc:r.desc||r.name,tags:(r.tags||[]).slice(),recurringId:r.id});
       }
@@ -161,7 +162,7 @@ function openRecurringModal(){
       return`<div class="bud-row" style="align-items:flex-start;padding:9px 0">
         <div style="flex:1;min-width:0">
           <div style="font-size:.82rem;font-weight:500;color:#292524">${esc(r.name)} ${!r.active?'<span class="badge-sm" style="background:#f4f3f0;color:var(--text-muted);margin-left:4px">Paused</span>':''}</div>
-          <div style="font-size:.72rem;color:var(--text-muted);margin-top:2px">${esc(r.category)} &middot; ${recurFreqLabel(r)} &middot; next ${fmtDate(nextDue)}</div>
+          <div style="font-size:.72rem;color:var(--text-muted);margin-top:2px">${esc(r.category)} &middot; ${recurFreqLabel(r)} &middot; next ${fmtDate(nextDue)}${r.type==='expense'&&r.forOthers?' &middot; <span style="color:#c2410c;font-weight:600">paid for others</span>':''}</div>
           ${r.frequency==='daily'?'':`<label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:.72rem;color:var(--text-muted)">Remind
             <select class="pl" style="width:auto;padding:3px 8px;font-size:.72rem" aria-label="Reminder for ${esc(r.name)}" onchange="setRecurRemind('${r.id}',this.value)">
               ${[[0,"Don't remind me"],[1,'1 day before'],[2,'2 days before'],[3,'3 days before'],[5,'5 days before'],[7,'7 days before']].map(([v,l])=>`<option value="${v}"${recurRemindDays(r)===v?' selected':''}>${l}</option>`).join('')}
@@ -200,6 +201,8 @@ function openRecurringEdit(id){
   document.getElementById('re-amt').value=r.amount;
   document.getElementById('re-share-wrap').classList.toggle('hidden',!isShared);
   document.getElementById('re-share').value=isShared?(r.myShare!==undefined?r.myShare:r.amount):'';
+  document.getElementById('re-others-wrap').classList.toggle('hidden',!(isExp&&!isShared));
+  document.getElementById('re-others').checked=isExp&&!isShared&&!!r.forOthers;
   const cats=activeCats(r.type==='income'?'income':'expense');
   const opts=cats.includes(r.category)?cats:[r.category,...cats]; // keep a category that was since removed
   document.getElementById('re-cat').innerHTML=opts.map(c=>`<option value="${esc(c)}"${c===r.category?' selected':''}>${esc(c)}</option>`).join('');
@@ -229,6 +232,7 @@ function saveRecurringEdit(){
 
   r.amount=amt;r.category=cat;
   if(r.type==='expense')r.myShare=share;
+  if(r.type==='expense'&&!isShared&&document.getElementById('re-others').checked)r.forOthers=true;else delete r.forOthers;
   r.desc=desc;r.name=desc||r.category;
   // Re-anchor the schedule on the chosen date: monthly keeps that day of the month, weekly that weekday
   const nd=new Date(next+'T00:00:00');

@@ -75,6 +75,12 @@ function expandSpread(list){
   return out;
 }
 const shareAmount=t=>t.type==='expense'?Number(t.myShare!==undefined&&t.myShare!==null&&t.myShare!==''?t.myShare:t.amount)||0:Number(t.amount)||0;
+/* "Paid for others" (t.forOthers = true): a gift, family members' tickets or other money you don't expect
+   back. It still leaves the account or card (balances use every expense), but it is not your spending.
+   isSpend = the expenses that budgets, charts and analytics count: not a Splitwise settlement
+   (its cost is already on the original bill) and not paid for others. */
+const isSpend=t=>t.type==='expense'&&!t.splitSettle&&!t.forOthers;
+const isForOthers=t=>t.type==='expense'&&!!t.forOthers;
 
 /* ── Toast ────────────────────────────────────────────────── */
 let _tt;

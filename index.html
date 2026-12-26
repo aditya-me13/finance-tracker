@@ -127,12 +127,6 @@
     <div id="sb-recurring-body" data-fold-body></div>
   </div>
 
-  <!-- Due This Month (unified: CC + Loans + Recurring) -->
-  <div class="sb-sec" id="sb-duewidget-sec" style="display:none">
-    <div class="sb-head"><span class="slabel" style="color:#ef4444">Due This Month</span></div>
-    <div id="sb-duewidget-body"></div>
-  </div>
-
   <!-- Notes: up to 10 short notes. Not collapsible -->
   <div class="sb-sec" id="sb-notes-sec">
     <div class="sb-head"><span class="slabel">Notes</span><span class="num" id="sb-notes-count" style="font-size:.72rem;color:var(--text-muted)"></span></div>
@@ -142,6 +136,12 @@
       <button type="button" class="btn-g sb-note-addbtn" style="padding:6px 11px;font-size:.78rem;flex-shrink:0" onclick="addNote()">Add</button>
     </div>
     <p id="sb-notes-full" class="hidden" style="font-size:.72rem;color:var(--text-muted);padding:2px 8px 0">10 of 10 notes. Delete one to add another.</p>
+  </div>
+
+  <!-- Due This Month (unified: CC + Loans + Recurring) -->
+  <div class="sb-sec" id="sb-duewidget-sec" style="display:none">
+    <div class="sb-head"><span class="slabel" style="color:#ef4444">Due This Month</span></div>
+    <div id="sb-duewidget-body"></div>
   </div>
 
   <!-- Quick Calculator -->

@@ -78,6 +78,14 @@ select.pl{min-width:0}
 .sb-amt.neg{color:#ef4444}
 .sb-add{width:24px;height:24px;border-radius:4px;border:1.5px dashed #d6d3d1;background:none;cursor:pointer;color:#c4bfba;display:flex;align-items:center;justify-content:center;transition:all .15s}
 .sb-add:hover{border-color:#78716c;color:#57534e}
+/* Sidebar notes */
+.sb-note{display:flex;align-items:flex-start;gap:2px;padding:6px 8px;border-radius:8px}
+.sb-note:hover{background:#f4f3f0}
+.sb-note.editing,.sb-note.editing:hover{background:none;padding:4px}
+.sb-note-txt{flex:1;min-width:0;font-size:.78rem;color:#44403c;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;padding-top:1px}
+.sb-note-add{display:flex;gap:6px;align-items:flex-start;padding:2px 4px 0}
+.sb-note-in{flex:1;width:100%;min-width:0;display:block;resize:none;overflow-y:auto;font-family:'DM Sans',sans-serif;font-size:.78rem;line-height:1.45;padding:6px 9px;border:1.5px solid #e7e5e4;border-radius:8px;background:#fff;color:#1c1917;outline:none;max-height:160px}
+.sb-note-in:focus{border-color:#a8a29e;box-shadow:0 0 0 3px rgba(168,162,158,.12)}
 /* Sidebar row actions: revealed on hover / keyboard focus so names and amounts get the room.
    They stay in the tab order (width 0, not display:none) and expand when focused. */
 .sb-item .btn-i{min-height:24px;padding:0!important;width:0;min-width:0;opacity:0;overflow:hidden;transition:opacity .15s,width .15s}

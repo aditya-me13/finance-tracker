@@ -187,7 +187,7 @@ async function loadStateFromCloud(){
   startLiveSync();
 }
 
-let state={banks:[],cards:[],epf:[],cash:{startBalance:0},categories:{expense:[...DEF_EXP],income:[...DEF_INC]},monthlyBudget:0,categoryBudgets:{},transactions:[],investments:{accounts:[],holdings:[]},tags:[],loans:[],recurring:[]};
+let state={banks:[],cards:[],epf:[],notes:[],cash:{startBalance:0},categories:{expense:[...DEF_EXP],income:[...DEF_INC]},monthlyBudget:0,categoryBudgets:{},transactions:[],investments:{accounts:[],holdings:[]},tags:[],loans:[],recurring:[]};
 function normalizeState(){
   if(!state.banks)state.banks=[];
   if(!state.cards)state.cards=[];
@@ -210,6 +210,8 @@ function normalizeState(){
   if(!state.tags)state.tags=[];
   if(!state.loans)state.loans=[];
   if(!Array.isArray(state.epf))state.epf=[];
+  // Sidebar notes: [{id, text, createdAt, updatedAt}]
+  state.notes=Array.isArray(state.notes)?state.notes.filter(n=>n&&n.id&&typeof n.text==='string'):[];
   // EPF schedule: amounts live in steps[] ({from:'YYYY-MM', employee, employer}); older copies kept one pair
   state.epf.forEach(a=>{
     const m=a.monthly||(a.monthly={enabled:false,day:0,startMonth:'',endMonth:'',steps:[],lastRunDate:''});

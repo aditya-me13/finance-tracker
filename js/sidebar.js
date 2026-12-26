@@ -176,6 +176,82 @@ function renderSidebar(){
   renderLoansWidget();
   renderEPFWidget(bal);
   renderRecurringWidget();
+  renderNotesWidget();
+}
+
+/* ── Notes ────────────────────────────────────────────────────
+   Up to NOTES_MAX short notes in state.notes ([{id, text, createdAt, updatedAt}]), newest first,
+   synced per note. Enter saves, Shift+Enter starts a new line, Esc cancels an edit. The new-note box
+   is static markup and an edit in progress (_noteEdit) survives re-renders, so a sync arriving
+   mid-typing loses nothing. */
+const NOTES_MAX=10,NOTE_MAXLEN=500;
+let _noteEdit=null; // {id, draft} while a note is being edited
+function noteAutosize(el){if(!el)return;el.style.height='auto';el.style.height=Math.min(el.scrollHeight+3,160)+'px';}
+function renderNotesWidget(){
+  const list=document.getElementById('sb-notes-list');if(!list)return;
+  const notes=(state.notes||[]).slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  if(_noteEdit&&!notes.some(n=>n.id===_noteEdit.id))_noteEdit=null; // deleted on another device
+  const ae=document.activeElement,keep=ae&&ae.id==='note-edit'?[ae.selectionStart,ae.selectionEnd]:null;
+  const cnt=document.getElementById('sb-notes-count');if(cnt)cnt.textContent=notes.length?`${notes.length}/${NOTES_MAX}`:'';
+  const ico=d=>`<svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+  list.innerHTML=notes.map(n=>_noteEdit&&_noteEdit.id===n.id?`<div class="sb-note editing"><div style="flex:1;min-width:0">
+      <textarea id="note-edit" class="sb-note-in" rows="1" maxlength="${NOTE_MAXLEN}" aria-label="Edit note" oninput="_noteEdit.draft=this.value;noteAutosize(this)" onkeydown="noteKey(event,'${n.id}')">${esc(_noteEdit.draft)}</textarea>
+      <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:5px">
+        <button type="button" class="btn-g" style="padding:4px 10px;font-size:.72rem" onclick="cancelNoteEdit()">Cancel</button>
+        <button type="button" class="btn-p" style="padding:4px 10px;font-size:.72rem" onclick="saveNoteEdit()">Save</button>
+      </div></div></div>`
+    :`<div class="sb-note"><div class="sb-note-txt">${esc(n.text)}</div>
+      <button class="btn-i" onclick="startNoteEdit('${n.id}')" title="Edit note" aria-label="Edit note" style="padding:2px;flex-shrink:0">${ico('M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z')}</button>
+      <button class="btn-i danger" onclick="deleteNote('${n.id}')" title="Delete note" aria-label="Delete note" style="padding:2px;flex-shrink:0">${ico('M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16')}</button>
+    </div>`).join('');
+  const full=notes.length>=NOTES_MAX;
+  document.getElementById('sb-notes-add').classList.toggle('hidden',full);
+  document.getElementById('sb-notes-full').classList.toggle('hidden',!full);
+  const ta=document.getElementById('note-edit');
+  if(ta){noteAutosize(ta);if(keep){ta.focus();ta.setSelectionRange(keep[0],keep[1]);}}
+}
+function noteKey(e,id){
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(id)saveNoteEdit();else addNote();}
+  else if(e.key==='Escape'&&id){e.preventDefault();e.stopPropagation();cancelNoteEdit();}
+}
+function addNote(){
+  const el=document.getElementById('note-new'),text=el.value.trim();
+  if(!text){el.focus();return;}
+  if((state.notes||[]).length>=NOTES_MAX){toast(`You can keep up to ${NOTES_MAX} notes. Delete one to add another.`);return;}
+  const now=Date.now();
+  state.notes.push({id:uid(),text:text.slice(0,NOTE_MAXLEN),createdAt:now,updatedAt:now});
+  el.value='';noteAutosize(el);
+  saveState();renderNotesWidget();
+  if(state.notes.length<NOTES_MAX)el.focus();
+}
+function startNoteEdit(id){
+  const n=(state.notes||[]).find(x=>x.id===id);if(!n)return;
+  _noteEdit={id,draft:n.text};
+  renderNotesWidget();
+  const ta=document.getElementById('note-edit');
+  if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
+}
+function cancelNoteEdit(){_noteEdit=null;renderNotesWidget();}
+function saveNoteEdit(){
+  if(!_noteEdit)return;
+  const n=(state.notes||[]).find(x=>x.id===_noteEdit.id);
+  const ta=document.getElementById('note-edit'),text=(ta?ta.value:_noteEdit.draft).trim();
+  if(!n){_noteEdit=null;renderNotesWidget();return;}
+  if(!text){fieldError('note-edit','A note can\'t be empty. Use the bin to delete it.');return;}
+  _noteEdit=null;
+  if(text!==n.text){n.text=text.slice(0,NOTE_MAXLEN);n.updatedAt=Date.now();saveState();}
+  renderNotesWidget();
+}
+function deleteNote(id){
+  const idx=(state.notes||[]).findIndex(x=>x.id===id);if(idx<0)return;
+  const removed=state.notes[idx];
+  state.notes.splice(idx,1);
+  if(_noteEdit&&_noteEdit.id===id)_noteEdit=null;
+  saveState();renderNotesWidget();
+  showUndoToast('Note deleted',()=>{
+    if(!state.notes.some(x=>x.id===removed.id))state.notes.splice(Math.min(idx,state.notes.length),0,removed);
+    saveState();renderNotesWidget();toast('Restored');
+  });
 }
 
 function renderSplitwiseWidget(){

@@ -182,6 +182,7 @@ function boot(){
   generateDueRecurring();
   generateDueAutoDebits();
   generateDueEPF();
+  generateDueSIPs();
   rebuildAll();
   updateRangeDisplay();
   _appBooted=true; // live sync may redraw from now on

@@ -346,7 +346,7 @@ function buildRow(t,canDel,selectable){
   }else if(t.type==='invest'){
     const orphan=isOrphanInvest(t);
     iconBg='#ede9fe';iconTxt='IV';mainLabel='Invested — '+esc(t.name||'Holding');
-    subLabel=(orphan?`<span style="color:#b45309;font-weight:600" title="The holding this entry belonged to was deleted. Delete this entry to fix your balances.">Holding no longer exists</span> &middot; `:'')+trLabel('inv:'+t.accountId)+(t.sourceKey?` &middot; paid from ${trLabel(t.sourceKey)}`:'')+(t.units?` &middot; ${t.units} units @ ${fmt(t.buyPrice)}`:'');
+    subLabel=(orphan?`<span style="color:#b45309;font-weight:600" title="The holding this entry belonged to was deleted. Delete this entry to fix your balances.">Holding no longer exists</span> &middot; `:'')+trLabel('inv:'+t.accountId)+(t.sourceKey?` &middot; paid from ${trLabel(t.sourceKey)}`:'')+(t.units?` &middot; ${fmtUnits(t.units)} units @ ${fmt(t.buyPrice)}`:'')+(t.sipNo?` &middot; SIP installment ${t.sipNo}`:'');
     amtStr=fmt(t.amount);amtCol='#7c3aed';canDel=canDel&&orphan;
   }else if(t.type==='divest'){
     iconBg='#dcfce7';iconTxt='SL';mainLabel='Sold — '+esc(t.name||'Holding');

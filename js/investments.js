@@ -32,7 +32,14 @@ function updateHoldUnitsPreview(){
   let msg='',ok=false;
   if(type==='sip'){
     const months=Math.floor(price);
-    if(val>0&&months>0){msg=`= ${fmt(val*months)} total (${fmt(val)} × ${months} month${months===1?'':'s'})`;ok=true;}
+    if(val>0&&months>0&&holdSipMode()==='auto'){
+      // Ongoing SIP: only installments already due are deducted now (less those an edited SIP has logged)
+      const date=document.getElementById('inv-hold-date').value;
+      const editId=document.getElementById('inv-hold-id').value,eh=editId?state.investments.holdings.find(x=>x.id===editId):null;
+      const due=date?sipAutoDue({date,durationMonths:months}).length:0;
+      const logged=eh&&eh.sipAuto&&eh.date===date?sipLoggedCount(eh):0,dueNow=Math.max(0,due-logged);
+      msg=`${fmt(val)} × ${months} months = ${fmt(val*months)} in total · ${logged?`${logged} already logged · `:''}due now: ${fmt(val*dueNow)}`;ok=true;
+    }else if(val>0&&months>0){msg=`= ${fmt(val*months)} total (${fmt(val)} × ${months} month${months===1?'':'s'})`;ok=true;}
     else if(val>0)msg='Enter the duration to see the total invested.';
   }else if(mode==='amount'){
     if(val>0&&price>0){msg=`≈ ${u(val/price)} units at ${fmt(price)}/unit`;ok=true;}
@@ -74,6 +81,20 @@ function toggleHoldLookupFields(){
   }
   toggleHoldPriceMode();
   document.getElementById('inv-hold-entry-mode-wrap').classList.toggle('hidden',t==='sip');
+  updateSipModeUI();
+}
+/* A SIP series is one of two kinds:
+   'auto' = a new or running SIP: one installment a month from the first installment date. Only the
+            installments that are due get logged (on app open), so the balance only has to cover those.
+   'past' = installments that already happened, one a month, ending on the date picked; all deducted at once. */
+const holdSipMode=()=>document.getElementById('inv-hold-type').value==='sip'?(document.getElementById('inv-hold-sip-mode').value||'auto'):'';
+function updateSipModeUI(){
+  const mode=holdSipMode();
+  document.getElementById('inv-hold-sip-mode-wrap').classList.toggle('hidden',!mode);
+  document.getElementById('lbl-42').textContent=mode==='auto'?'First Installment':mode==='past'?'Latest Installment':'Purchase Date';
+  document.getElementById('inv-hold-sip-hint').textContent=mode==='auto'
+    ?'One installment is deducted each month on this day, starting on this date. Your balance only needs to cover the installments that are due. To stop the SIP later, set the duration to the installments already paid.'
+    :mode==='past'?'Records installments that already happened, one a month, ending on this date. The total is deducted now.':'';
   updateHoldUnitsPreview();
 }
 
@@ -410,6 +431,8 @@ function openInvHoldModal(accId, holdId){
     document.getElementById('inv-hold-nav').value='';
   }
   document.getElementById('inv-hold-entry-mode').value='units';
+  const eh=isEdit?state.investments.holdings.find(x=>x.id===holdId):null;
+  document.getElementById('inv-hold-sip-mode').value=eh&&eh.sipSeries&&!eh.sipAuto?'past':'auto'; // new SIPs default to ongoing
   toggleHoldLookupFields();
   toggleHoldFundingFields();
   openModal('modal-inv-hold');
@@ -462,6 +485,10 @@ async function _saveInvHoldingImpl(){
     if(!sipMonths){fieldError('inv-hold-buy','Enter a valid SIP duration');return;}
     try{sipNav=nav||await fetchMFNav(schemeCode);}catch(e){toast(e?.message||'Could not fetch NAV');return;}
     if(!(sipNav>0)){toast('NAV unavailable for this scheme');return;}
+    if(holdSipMode()==='auto'){
+      saveAutoSipHolding({id,accountId,date,name,symbol,schemeCode,nav:sipNav,amount:sipAmount,months:sipMonths,sourceKey,fundMode,bankId});
+      return;
+    }
   }
   const amountMode=!isSip&&holdEntryMode()==='amount';
   if(amountMode&&!(buyPriceToSave>0)){toast('Enter the price/NAV per unit (or use Fetch) so units can be calculated');return;}
@@ -479,7 +506,8 @@ async function _saveInvHoldingImpl(){
       toast('Holding has sales recorded — only name and current NAV were updated');
       return;
     }
-    const oldAmount=h.type==='sip'
+    const oldAmount=h.sipAuto?sipLoggedAmount(h)
+      :h.type==='sip'
       ?((Number(h.monthlyAmount)||0)*(Number(h.durationMonths)||0))
       :(Number(h.units)||0)*(Number(h.buyPrice)||0);
     const sameSource=(h.sourceKey||`inv:${h.accountId}`)===sourceKey;
@@ -491,6 +519,8 @@ async function _saveInvHoldingImpl(){
       state.transactions=state.transactions.filter(x=>x.id!==h.txnId);
     }
     Object.assign(h,{accountId,type,date,name,units:isSip?sipAmount:unitsFinal,buyPrice:isSip?sipMonths:buyPriceToSave,nav,symbol,schemeCode,monthlyAmount:isSip?sipAmount:undefined,durationMonths:isSip?sipMonths:undefined,buyPriceMode:isSip?undefined:buyMode,sourceKey});
+    delete h.sipAuto; // an ongoing SIP turned into a "past installments" series (or a single purchase)
+    if(!isSip)delete h.sipSeries;
     if(isSip){
       const liveNav=sipNav;
       const series=[];
@@ -548,7 +578,7 @@ function confirmDeleteInvHolding(id){
     if(h){
       const ids=h.seriesTxnIds?.length?h.seriesTxnIds:[h.txnId];
       // Sales go with the holding, otherwise cash would get both the refunded cost and the proceeds
-      const gone=x=>ids.includes(x.id)||(x.type==='divest'&&x.holdingId===h.id);
+      const gone=x=>ids.includes(x.id)||((x.type==='divest'||x.type==='invest')&&x.holdingId===h.id);
       removedTxns=state.transactions.filter(gone);
       state.transactions=state.transactions.filter(x=>!gone(x));
     }
@@ -568,6 +598,153 @@ function holdMetrics(h){
   const invested=h.units*h.buyPrice, currentValue=h.units*(Number(h.nav)||Number(h.buyPrice)||0);
   const gain=currentValue-invested, gainPct=invested>0?(gain/invested)*100:0;
   return{invested,currentValue,gain,gainPct};
+}
+
+/* ── Ongoing SIPs (h.sipAuto) ─────────────────────────────────
+   h.date = first installment, h.monthlyAmount, h.durationMonths = number of installments.
+   Installment n (1, 2, …) falls on that day each month, moved to the next trading day when the market
+   is closed. Each one is logged only when it falls due (on app open, catching up any missed), paid from
+   h.sourceKey, with a deterministic id so two devices never log the same installment twice. So the
+   balance only ever has to cover the installment that is due, like a salary-funded monthly SIP.
+   Units first use the latest NAV (navEst) and are corrected to that day's NAV once it is published.
+   Installments carry sipNo, not sipMonth (sipMonth marks the "past installments" series, whose dates
+   count backwards from h.date). */
+const sipAutoDate=(h,n)=>nextMarketDay(shiftDateMonths(h.date,n-1));
+const sipAutoTxnId=(h,n)=>`sip_${h.id}_${n}`;
+/* Installments due up to `upto` (default today): [{n, date}] */
+function sipAutoDue(h,upto=today()){
+  const out=[],N=Math.floor(Number(h.durationMonths))||0;
+  for(let n=1;n<=N;n++){const d=sipAutoDate(h,n);if(d>upto)break;out.push({n,date:d});}
+  return out;
+}
+const sipBuys=h=>state.transactions.filter(t=>t.type==='invest'&&t.holdingId===h.id);
+const sipLoggedCount=h=>sipBuys(h).length;
+/* Amount the installments logged so far took, optionally only those paid from source key src */
+const sipLoggedAmount=(h,src)=>sipBuys(h).filter(t=>!src||(t.sourceKey||`inv:${t.accountId}`)===src).reduce((s,t)=>s+(Number(t.amount)||0),0);
+/* The next installment not logged yet, or null once the SIP is complete */
+function sipAutoNext(h){
+  const N=Math.floor(Number(h.durationMonths))||0,have=new Set(sipBuys(h).map(t=>t.id));
+  for(let n=1;n<=N;n++)if(!have.has(sipAutoTxnId(h,n)))return{n,date:sipAutoDate(h,n)};
+  return null;
+}
+/* Holdings-table line for an ongoing SIP */
+function sipAutoLabel(h){
+  const done=sipLoggedCount(h),N=Math.floor(Number(h.durationMonths))||0,nx=sipAutoNext(h);
+  if(!nx)return`SIP · ${done}/${N} paid · completed`;
+  return done?`SIP · ${done}/${N} paid · next ${fmtDate(nx.date)}`:`SIP · ${N} mo · starts ${fmtDate(nx.date)}`;
+}
+/* Log the installments of one ongoing SIP that are due but not logged yet. ids: Set of existing transaction ids */
+function sipAutoLog(h,ids){
+  const nav=Number(h.nav)||0;
+  if(!h.sipAuto||!(nav>0))return 0;
+  let added=0;
+  sipAutoDue(h).forEach(({n,date})=>{
+    const id=sipAutoTxnId(h,n);
+    if(ids.has(id))return;
+    const amount=Number(h.monthlyAmount)||0;
+    state.transactions.push({id,type:'invest',date,accountId:h.accountId,amount,name:h.name,units:amount/nav,buyPrice:nav,holdingId:h.id,schemeCode:h.schemeCode,sipNo:n,sourceKey:h.sourceKey,navEst:true});
+    ids.add(id);added++;
+  });
+  return added;
+}
+/* An ongoing SIP's totals from its installments and sales: units held, average cost, installment ids */
+function sipAutoSync(h){
+  const buys=sipBuys(h).sort((a,b)=>a.date.localeCompare(b.date));
+  const bought=buys.reduce((s,t)=>s+(Number(t.units)||0),0),spent=buys.reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const sold=state.transactions.filter(t=>t.type==='divest'&&t.holdingId===h.id).reduce((s,t)=>s+(Number(t.units)||0),0);
+  h.units=Math.max(0,Number((bought-sold).toFixed(6)));
+  h.buyPrice=bought>0?spent/bought:0;
+  h.seriesTxnIds=buys.map(t=>t.id);
+  h.txnId=buys.length?buys[buys.length-1].id:'';
+}
+/* On app open: log every ongoing SIP installment that has fallen due since the last visit */
+function generateDueSIPs(){
+  const ids=new Set(state.transactions.map(t=>t.id));
+  let count=0;
+  (state.investments.holdings||[]).forEach(h=>{
+    if(!h.sipAuto)return;
+    const n=sipAutoLog(h,ids);
+    if(n){count+=n;sipAutoSync(h);}
+  });
+  if(count){saveState({undo:false});toast(`${count} SIP installment${count>1?'s':''} auto-logged`);}
+  refineSipNavs();
+}
+/* Installments logged at an estimated NAV get their own day's NAV once it is published (from the next
+   day on). One history request per fund; a failure keeps the estimate and is retried on the next open. */
+let _refiningSip=false;
+async function refineSipNavs(){
+  if(_refiningSip)return;
+  const todayStr=today();
+  const pend=state.transactions.filter(t=>t.type==='invest'&&t.navEst&&t.schemeCode&&t.date<todayStr);
+  if(!pend.length)return;
+  _refiningSip=true;
+  try{
+    const isoOf=d=>String(d).split('-').reverse().join('-'); // mfapi dates are DD-MM-YYYY, latest first
+    const byCode=new Map();
+    pend.forEach(t=>{if(!byCode.has(t.schemeCode))byCode.set(t.schemeCode,[]);byCode.get(t.schemeCode).push(t);});
+    const fixes=[];
+    for(const[code,list]of byCode){
+      let hist;
+      try{hist=await fetchMFHistory(code);}catch(e){continue;}
+      const latest=hist.length?isoOf(hist[0].date):'';
+      list.forEach(t=>{
+        if(!latest||latest<t.date)return; // that day's NAV isn't out yet
+        const m=hist.find(it=>isoOf(it.date)<=t.date),nav=Number(m&&m.nav);
+        if(nav>0)fixes.push({id:t.id,nav});
+      });
+    }
+    // Applied by id: a sync merge during the fetches may have replaced the state objects
+    const touched=new Set();
+    fixes.forEach(({id,nav})=>{
+      const t=state.transactions.find(x=>x.id===id);
+      if(!t||!t.navEst)return;
+      t.buyPrice=nav;t.units=(Number(t.amount)||0)/nav;delete t.navEst;touched.add(t.holdingId);
+    });
+    if(!touched.size)return;
+    state.investments.holdings.forEach(h=>{if(h.sipAuto&&touched.has(h.id))sipAutoSync(h);});
+    saveState({undo:false});rebuildAll();
+  }finally{_refiningSip=false;}
+}
+/* Add or edit an ongoing SIP. Only installments due by today are deducted now, so the check is against
+   those, never the whole duration. Editing keeps installments already logged (a new amount or source
+   applies from the next one); a new first-installment date, or turning a "past installments" series
+   into an ongoing one, redoes the schedule. */
+function saveAutoSipHolding(o){
+  const bal=computeBal();
+  const avail=o.fundMode==='bank'?(bal.bk[o.bankId]||0):(bal.iv[o.accountId]||0);
+  const where=o.fundMode==='bank'?'bank account':'investment account';
+  const ids=new Set(state.transactions.map(t=>t.id));
+  const dueAll=sipAutoDue({date:o.date,durationMonths:o.months});
+  let h=o.id?state.investments.holdings.find(x=>x.id===o.id):null;
+  if(o.id&&!h)return;
+  if(h){
+    const rebuild=!h.sipAuto||h.date!==o.date;
+    const logged=sipBuys(h);
+    const hasSales=state.transactions.some(x=>x.type==='divest'&&x.holdingId===h.id);
+    if(rebuild&&hasSales){fieldError('inv-hold-date','This SIP has sales recorded, so its schedule can\'t be redone. Keep the first installment date.');return;}
+    if(!rebuild&&o.months<logged.length){fieldError('inv-hold-buy',`${logged.length} installments are already logged. Enter at least ${logged.length} (exactly ${logged.length} stops the SIP now).`);return;}
+    const refund=rebuild?sipLoggedAmount(h,o.sourceKey):0;
+    const dueNew=(rebuild?dueAll.length:Math.max(0,dueAll.length-logged.length))*o.amount;
+    if(dueNew>0.004&&dueNew>avail+refund+0.004){toast(`Insufficient cash: ${fmt(dueNew)} is due now, only ${fmt(avail+refund)} available in this ${where}`);return;}
+    if(rebuild){
+      const gone=new Set(logged.map(t=>t.id).concat(h.seriesTxnIds||[]));
+      state.transactions=state.transactions.filter(t=>!gone.has(t.id));
+      gone.forEach(id=>ids.delete(id));
+    }
+    Object.assign(h,{accountId:o.accountId,type:'sip',date:o.date,name:o.name,nav:o.nav,symbol:o.symbol,schemeCode:o.schemeCode,monthlyAmount:o.amount,durationMonths:o.months,sourceKey:o.sourceKey,sipSeries:true,sipAuto:true,avgPriceFixed:true});
+    delete h.buyPriceMode;
+    state.transactions.forEach(t=>{if(t.holdingId===h.id)t.name=o.name;});
+  }else{
+    const dueNow=dueAll.length*o.amount;
+    if(dueNow>0.004&&dueNow>avail+0.004){toast(`Insufficient cash: ${fmt(dueNow)} is due now (${dueAll.length} installment${dueAll.length===1?'':'s'}), only ${fmt(avail)} available in this ${where}`);return;}
+    h={id:uid(),accountId:o.accountId,type:'sip',date:o.date,name:o.name,units:0,buyPrice:0,avgPriceFixed:true,nav:o.nav,symbol:o.symbol,schemeCode:o.schemeCode,txnId:'',seriesTxnIds:[],monthlyAmount:o.amount,durationMonths:o.months,sipSeries:true,sipAuto:true,sourceKey:o.sourceKey};
+    state.investments.holdings.push(h);
+  }
+  sipAutoLog(h,ids);sipAutoSync(h);
+  saveState();closeModal('modal-inv-hold');rebuildAll();
+  const nx=sipAutoNext(h);
+  toast(`SIP ${o.id?'updated':'added'}`+(nx?` · next installment ${fmtDate(nx.date)}`:''));
+  refineSipNavs();
 }
 
 /* ── Sell Holding (cash out to bank / cash / investment account) ── */
@@ -942,7 +1119,7 @@ const invIcon=d=>`<svg width="12" height="12" fill="none" viewBox="0 0 24 24" st
    extraCell: an extra cell inserted before the actions (the Combined table's XIRR column). */
 function invHoldRowHtml(h,m,cls,extraCell=''){
   const code=h.symbol?esc(h.symbol):h.schemeCode?'#'+esc(h.schemeCode):'';
-  const when=h.date?`${h.sipSeries?`SIP · ${h.durationMonths||'?'} mo · latest`:'Bought'} ${fmtDate(h.date)}`:'';
+  const when=h.date?(h.sipAuto?sipAutoLabel(h):`${h.sipSeries?`SIP · ${h.durationMonths||'?'} mo · latest`:'Bought'} ${fmtDate(h.date)}`):'';
   return`<tr${cls?` class="${cls}"`:''}>
         <td class="inv-hold-cell"><div class="inv-hold-name" title="${esc(h.name)}">${esc(h.name)}</div>
           <div class="inv-sub">${holdTypeBadge(h)}${code?`<span>${code}</span>`:''}${when?`<span>${when}</span>`:''}</div></td>
@@ -962,17 +1139,19 @@ function invHoldingsTableHtml(accHoldings){
   if(!accHoldings.length)return`<div style="font-size:.78rem;color:var(--text-muted);padding:10px 4px">No holdings yet</div>`;
   // Newest purchase first (SIPs use their latest installment date); undated holdings go last,
   // ties broken by current value
-  const rows=accHoldings.map(h=>({h,m:holdMetrics(h)})).sort((x,y)=>(y.h.date||'').localeCompare(x.h.date||'')||y.m.currentValue-x.m.currentValue);
+  // (an ongoing SIP sorts by its latest installment, or its first one before any is paid)
+  const holdDate=h=>(h.sipAuto&&h.txnId&&state.transactions.find(t=>t.id===h.txnId)?.date)||h.date||'';
+  const rows=accHoldings.map(h=>({h,m:holdMetrics(h),d:holdDate(h)})).sort((x,y)=>y.d.localeCompare(x.d)||y.m.currentValue-x.m.currentValue);
   const inv=rows.reduce((s,r)=>s+r.m.invested,0),cur=rows.reduce((s,r)=>s+r.m.currentValue,0),g=cur-inv,gp=inv>0?g/inv*100:0;
   let _stripe=0;
   return`<div class="inv-tbl-wrap"><table class="inv-tbl">
     <thead><tr><th>Holding</th><th class="r">Units</th><th class="r">Avg buy</th><th class="r">Current price</th><th class="r">Invested</th><th class="r">Current value</th><th class="r">Gain / Loss</th><th class="r" aria-label="Actions"></th></tr></thead>
-    <tbody>${rows.map(({h,m},i)=>{
+    <tbody>${rows.map(({h,m,d},i)=>{
       // Coloured divider whenever the purchase month changes; stripes restart within each month
-      const mk=h.date?h.date.slice(0,7):'';
-      const newMonth=i===0||mk!==(rows[i-1].h.date||'').slice(0,7);
+      const mk=d.slice(0,7);
+      const newMonth=i===0||mk!==rows[i-1].d.slice(0,7);
       if(newMonth)_stripe=0;else _stripe++;
-      const n=rows.filter(r=>(r.h.date||'').slice(0,7)===mk).length;
+      const n=rows.filter(r=>r.d.slice(0,7)===mk).length;
       const sep=newMonth?`<tr class="inv-month-sep"><td colspan="8"><span>${mk?`${MONTH_NAMES[Number(mk.slice(5,7))-1]} ${mk.slice(0,4)}`:'No purchase date'}<i>${n} holding${n===1?'':'s'}</i></span></td></tr>`:'';
       return sep+invHoldRowHtml(h,m,_stripe%2?'alt':'');}).join('')}</tbody>
     <tfoot><tr><td>Total · ${rows.length} holding${rows.length===1?'':'s'}</td><td></td><td></td><td></td>
@@ -1025,7 +1204,8 @@ function invGroups(accHoldings){
     const invested=ms.reduce((s,m)=>s+m.invested,0),currentValue=ms.reduce((s,m)=>s+m.currentValue,0);
     const units=holds.reduce((s,h)=>s+(Number(h.units)||0),0),gain=currentValue-invested;
     const priced=holds.filter(h=>h.priceUpdatedAt).sort((a,b)=>b.priceUpdatedAt-a.priceUpdatedAt)[0]||holds[0];
-    const dates=holds.map(h=>h.date).filter(Boolean).sort();
+    // First → last purchase from the buy entries themselves (a SIP's installments), else the holding's date
+    const dates=holds.flatMap(h=>{const d=state.transactions.filter(t=>t.type==='invest'&&t.holdingId===h.id).map(t=>t.date);return d.length?d:[h.date];}).filter(Boolean).sort();
     return{key,holds,name:String(holds[0].name||'Holding').trim(),invested,currentValue,units,gain,gainPct:invested>0?gain/invested*100:0,
       price:Number(priced.nav)||Number(priced.buyPrice)||0,priced,first:dates[0],last:dates[dates.length-1]};
   }).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));

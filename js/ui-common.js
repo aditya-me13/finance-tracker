@@ -335,6 +335,7 @@ function applyPickedDate(iso){
     setDateVal(_dateTargetId,iso);
     if(_dateTargetId==='rng-from'||_dateTargetId==='rng-to')applyCustomRange();
     if(_dateTargetId==='txn-filter-from'||_dateTargetId==='txn-filter-to')applyTxnFilter();
+    if(_dateTargetId==='inv-hold-date')updateHoldUnitsPreview(); // an ongoing SIP's "due now" depends on it
   }
   closeModal('modal-datewheel');
 }

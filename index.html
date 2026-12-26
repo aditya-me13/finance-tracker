@@ -853,6 +853,15 @@
         <input type="hidden" id="inv-hold-schemecode"/>
         <p id="inv-hold-mfpicked" style="font-size:.72rem;color:#166534;margin-top:4px"></p>
       </div>
+      <!-- SIP series: ongoing (monthly from the first installment) or past installments -->
+      <div id="inv-hold-sip-mode-wrap" class="hidden">
+        <label for="inv-hold-sip-mode" class="slabel" style="margin-bottom:4px">SIP Type</label>
+        <select id="inv-hold-sip-mode" class="pl" onchange="updateSipModeUI()">
+          <option value="auto">New / ongoing SIP — deducted each month</option>
+          <option value="past">Past installments — already invested</option>
+        </select>
+        <p id="inv-hold-sip-hint" class="ef-hint"></p>
+      </div>
       <div id="inv-hold-entry-mode-wrap">
         <label for="inv-hold-entry-mode" class="slabel" style="margin-bottom:4px">Enter Holding By</label>
         <select id="inv-hold-entry-mode" class="pl" onchange="toggleHoldEntryMode()">

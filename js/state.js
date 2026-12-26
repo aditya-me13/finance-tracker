@@ -253,6 +253,8 @@ function normalizeState(){
     state.investments.holdings.forEach(h=>{
       if(!h.sipSeries||!h.date||!Array.isArray(h.seriesTxnIds))return;
       h.seriesTxnIds.forEach(id=>{const t=byId.get(id);if(t&&t.sipMonth>0)t.date=sipInstallmentDate(h.date,t.sipMonth-1);});
+      // Ongoing SIPs (h.sipAuto) count forwards: installment sipNo is sipNo-1 months after the first
+      if(h.sipAuto)h.seriesTxnIds.forEach(id=>{const t=byId.get(id);if(t&&t.sipNo>0)t.date=nextMarketDay(shiftDateMonths(h.date,t.sipNo-1));});
     });
   }
   state.cards.forEach(c=>{

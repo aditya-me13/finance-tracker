@@ -1,5 +1,10 @@
 /* ── Sidebar ──────────────────────────────────────────────── */
-function renderDueThisMonthWidget(bal){
+/* Reminders (sidebar) already on screen (kind|name|due date), and the markup last drawn: only a
+   reminder that wasn't shown before pops in (.msg-in, the same bubble as a note), and a re-render with nothing
+   changed leaves the list alone, so frequent saves don't replay or cut the animation.
+   base: ms to wait first, so on app open the reminders follow the notes popping in. */
+let _dueSeen=new Set(),_dueHtml='';
+function renderDueThisMonthWidget(bal,base=0){
   const sec=document.getElementById('sb-duewidget-sec'),body=document.getElementById('sb-duewidget-body');
   if(!sec||!body)return;
   const items=[];
@@ -45,20 +50,22 @@ function renderDueThisMonthWidget(bal){
     const when=diffDays<=0?'today':diffDays===1?'tomorrow':`in ${diffDays}d`;
     items.push({kind:'SIP',name:h.name,label:`Installment ${nx.n} of ${h.durationMonths} ${when} · ${fmtDate(nx.date)}`,status:diffDays<=0?'urgent':'soon',amount:Number(h.monthlyAmount)||0,due});
   });
-  if(!items.length){sec.style.display='none';return;}
+  if(!items.length){sec.style.display='none';_dueSeen=new Set();_dueHtml='';return;}
   sec.style.display='block';
   items.sort((a,b)=>a.due-b.due);
-  body.innerHTML=items.map(it=>`
-    <div class="reminder-banner ${it.status==='overdue'||it.status==='urgent'?'urgent':'soon'}" style="margin:0 4px 6px;border-radius:9px">
-      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-      <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span style="font-weight:600;font-size:.78rem">${esc(it.name)}</span>
-          <span class="badge-sm" style="background:rgba(0,0,0,.06);color:inherit">${it.kind}</span>
-        </div>
-        <div style="font-size:.72rem;opacity:.85">${it.label}${it.amount?` &middot; ${fmt(it.amount)}`:''}</div>
-      </div>
-    </div>`).join('');
+  const keyOf=it=>`${it.kind}|${it.name}|${dateToStr(it.due)}`;
+  // Same bubble as a note: name, kind, when · amount (urgent = due today or overdue)
+  const row=(it,anim)=>{
+    const urgent=it.status==='overdue'||it.status==='urgent';
+    return`<div class="sb-note sb-due ${urgent?'urgent':'soon'}${anim?' msg-in':''}"${anim?` style="animation-delay:${anim-1}ms"`:''}>`
+      +`<div class="sb-note-txt"><span class="sb-due-name">${esc(it.name)}</span><span class="sb-due-kind">${it.kind}</span>`
+      +`<div class="sb-due-meta">${it.label}${it.amount?` &middot; ${fmt(it.amount)}`:''}</div></div></div>`;
+  };
+  const html=items.map(it=>row(it,0)).join('');
+  if(html===_dueHtml)return; // nothing changed: keep the list (and any slide-in) as it is
+  let n=0;
+  body.innerHTML=items.map(it=>row(it,_dueSeen.has(keyOf(it))?0:1+base+FEED_STEP*n++)).join(''); // new ones staggered
+  _dueHtml=html;_dueSeen=new Set(items.map(keyOf));
 }
 
 /* ── Sidebar accordions ─────────────────────────────────────── */
@@ -100,11 +107,11 @@ function renderSidebar(){
     inv.style.color='#f4f3f0';
   }
 
-  renderDueThisMonthWidget(bal);
 
-  const bankTotal=state.banks.reduce((s,b)=>s+(bal.bk[b.id]||0),0);
-  setFoldSum('banks',state.banks.length?fmt(bankTotal):'',bankTotal<0?'neg':'');
-  setFoldSum('cash',fmt(bal.ca),bal.ca<0?'neg':'');
+  // Liquid Money accordion = bank accounts + cash
+  const liquidTotal=state.banks.reduce((s,b)=>s+(bal.bk[b.id]||0),0)+bal.ca;
+  setFoldSum('banks',fmt(liquidTotal),liquidTotal<0?'neg':'');
+  const ls=document.getElementById('sbsum-banks');if(ls)ls.title='Bank accounts + cash';
   const cardDue=state.cards.reduce((s,c)=>s+(bal.cd[c.id]||0),0);
   const anyOverdue=state.cards.some(c=>getCardDueInfo(c,bal).overdue>0);
   setFoldSum('cards',state.cards.length?fmt(cardDue):'',cardDue>0?'neg':'');
@@ -176,6 +183,109 @@ function renderSidebar(){
   renderLoansWidget();
   renderEPFWidget(bal);
   renderRecurringWidget();
+  // Notes, then reminders: on app open the reminders pop in after the notes
+  const fresh=renderNotesWidget();
+  renderDueThisMonthWidget(bal,fresh*FEED_STEP);
+}
+
+/* ── Notes ────────────────────────────────────────────────────
+   Up to NOTES_MAX short notes in state.notes ([{id, text, createdAt, updatedAt}]), synced per note.
+   They read like a chat: oldest first, each a bubble with its time, and the message box below, so a
+   new note pops in just above it (.msg-in), like a message arriving. On app open they pop in one after
+   the other. Enter saves, Shift+Enter starts a new line, Esc cancels an edit. The message box is static
+   markup and an edit in progress (_noteEdit) survives re-renders, so a sync arriving mid-typing loses
+   nothing; a re-render that changes nothing leaves the list alone. */
+const NOTES_MAX=10,NOTE_MAXLEN=500,FEED_STEP=70; // FEED_STEP: ms between items popping in
+let _noteEdit=null;          // {id, draft} while a note is being edited
+let _noteSeen=null,_notesHtml=''; // note ids already shown (null until the first draw) and the markup last drawn
+function noteAutosize(el){if(!el)return;el.style.height='auto';el.style.height=Math.min(el.scrollHeight+3,160)+'px';}
+/* "14:05" today, "26 Dec" this year, "26 Dec 2025" before; "edited" when changed after it was written */
+function noteTime(n){
+  const t=Number(n.updatedAt||n.createdAt)||0;if(!t)return'';
+  const d=new Date(t),now=new Date();
+  const s=dateToStr(d)===dateToStr(now)?d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false})
+    :d.toLocaleDateString('en-IN',{day:'numeric',month:'short',...(d.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})});
+  return(n.updatedAt&&n.createdAt&&n.updatedAt-n.createdAt>1000?'edited ':'')+s;
+}
+/* Draws the notes; returns how many popped in (the reminders below wait for them) */
+function renderNotesWidget(){
+  const list=document.getElementById('sb-notes-list');if(!list)return 0;
+  const notes=(state.notes||[]).slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  if(_noteEdit&&!notes.some(n=>n.id===_noteEdit.id))_noteEdit=null; // deleted on another device
+  const ae=document.activeElement,keep=ae&&ae.id==='note-edit'?[ae.selectionStart,ae.selectionEnd]:null;
+  const cnt=document.getElementById('sb-notes-count');if(cnt)cnt.textContent=notes.length?`${notes.length}/${NOTES_MAX}`:'';
+  const ico=d=>`<svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+  const row=(n,delay)=>{
+    const pop=delay>=0?` msg-in" style="animation-delay:${delay}ms`:'';
+    if(_noteEdit&&_noteEdit.id===n.id)return`<div class="sb-note editing${pop}"><div style="flex:1;min-width:0">
+      <textarea id="note-edit" class="sb-note-in" rows="1" maxlength="${NOTE_MAXLEN}" aria-label="Edit note" oninput="_noteEdit.draft=this.value;noteAutosize(this)" onkeydown="noteKey(event,'${n.id}')">${esc(_noteEdit.draft)}</textarea>
+      <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:5px">
+        <button type="button" class="btn-g" style="padding:4px 10px;font-size:.72rem" onclick="cancelNoteEdit()">Cancel</button>
+        <button type="button" class="btn-p" style="padding:4px 10px;font-size:.72rem" onclick="saveNoteEdit()">Save</button>
+      </div></div></div>`;
+    const tm=noteTime(n);
+    return`<div class="sb-note${pop}"><div class="sb-note-txt">${esc(n.text)}${tm?`<span class="sb-note-time">${tm}</span>`:''}</div>
+      <button class="btn-i" onclick="startNoteEdit('${n.id}')" title="Edit note" aria-label="Edit note">${ico('M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z')}</button>
+      <button class="btn-i danger" onclick="deleteNote('${n.id}')" title="Delete note" aria-label="Delete note">${ico('M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16')}</button>
+    </div>`;
+  };
+  let fresh=0;
+  const html=notes.map(n=>row(n,-1)).join('');
+  if(html!==_notesHtml){
+    const seen=_noteSeen;
+    list.innerHTML=notes.map(n=>row(n,seen&&seen.has(n.id)?-1:FEED_STEP*fresh++)).join('');
+    _notesHtml=html;
+  }
+  _noteSeen=new Set(notes.map(n=>n.id));
+  const full=notes.length>=NOTES_MAX;
+  document.getElementById('sb-notes-add').classList.toggle('hidden',full);
+  document.getElementById('sb-notes-full').classList.toggle('hidden',!full);
+  const ta=document.getElementById('note-edit');
+  if(ta){noteAutosize(ta);if(keep&&document.activeElement!==ta){ta.focus();ta.setSelectionRange(keep[0],keep[1]);}}
+  return fresh;
+}
+function noteKey(e,id){
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(id)saveNoteEdit();else addNote();}
+  else if(e.key==='Escape'&&id){e.preventDefault();e.stopPropagation();cancelNoteEdit();}
+}
+function addNote(){
+  const el=document.getElementById('note-new'),text=el.value.trim();
+  if(!text){el.focus();return;}
+  if((state.notes||[]).length>=NOTES_MAX){toast(`You can keep up to ${NOTES_MAX} notes. Delete one to add another.`);return;}
+  const now=Date.now();
+  state.notes.push({id:uid(),text:text.slice(0,NOTE_MAXLEN),createdAt:now,updatedAt:now});
+  el.value='';noteAutosize(el);
+  saveState();renderNotesWidget();
+  if(state.notes.length<NOTES_MAX)el.focus();
+}
+function startNoteEdit(id){
+  const n=(state.notes||[]).find(x=>x.id===id);if(!n)return;
+  _noteEdit={id,draft:n.text};
+  renderNotesWidget();
+  const ta=document.getElementById('note-edit');
+  if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
+}
+function cancelNoteEdit(){_noteEdit=null;renderNotesWidget();}
+function saveNoteEdit(){
+  if(!_noteEdit)return;
+  const n=(state.notes||[]).find(x=>x.id===_noteEdit.id);
+  const ta=document.getElementById('note-edit'),text=(ta?ta.value:_noteEdit.draft).trim();
+  if(!n){_noteEdit=null;renderNotesWidget();return;}
+  if(!text){fieldError('note-edit','A note can\'t be empty. Use the bin to delete it.');return;}
+  _noteEdit=null;
+  if(text!==n.text){n.text=text.slice(0,NOTE_MAXLEN);n.updatedAt=Date.now();saveState();}
+  renderNotesWidget();
+}
+function deleteNote(id){
+  const idx=(state.notes||[]).findIndex(x=>x.id===id);if(idx<0)return;
+  const removed=state.notes[idx];
+  state.notes.splice(idx,1);
+  if(_noteEdit&&_noteEdit.id===id)_noteEdit=null;
+  saveState();renderNotesWidget();
+  showUndoToast('Note deleted',()=>{
+    if(!state.notes.some(x=>x.id===removed.id))state.notes.splice(Math.min(idx,state.notes.length),0,removed);
+    saveState();renderNotesWidget();toast('Restored');
+  });
 }
 
 function renderSplitwiseWidget(){

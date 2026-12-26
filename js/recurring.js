@@ -11,7 +11,7 @@ function resetRecurToggle(ctx){
   document.getElementById(ctx==='expense'?'e-recur-panel':'i-recur-panel').classList.add('hidden');
   if(typeof updateMoreOptsSummary==='function')updateMoreOptsSummary(ctx);
 }
-/* How many days before a scheduled occurrence it shows under "Due This Month" (0 = never).
+/* How many days before a scheduled occurrence it shows under "Reminders" in the sidebar (0 = never).
    Rules saved before this setting existed use the default. Daily rules never remind. */
 const RECUR_REMIND_DEFAULT=2;
 const recurRemindDays=r=>r.frequency==='daily'?0:(Number.isFinite(Number(r.remindDays))&&r.remindDays!==''&&r.remindDays!==null&&r.remindDays!==undefined?Number(r.remindDays):RECUR_REMIND_DEFAULT);

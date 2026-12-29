@@ -1,11 +1,14 @@
 /* ── Balance computation ──────────────────────────────────── */
-function computeBal(){
+/* upto ('YYYY-MM-DD', optional): only count transactions dated on or before it (balances as of that
+   day, used by the Net Worth trend). Without it every transaction counts, as the sidebar shows. */
+function computeBal(upto){
   const bk={};state.banks.forEach(b=>bk[b.id]=Number(b.startBalance)||0);
   let ca=Number(state.cash.startBalance)||0;
   const cd={};state.cards.forEach(c=>cd[c.id]=Number(c.startDue)||0);
   const iv={};state.investments.accounts.forEach(a=>iv[a.id]=0);
   const ep={};(state.epf||[]).forEach(a=>ep[a.id]=Number(a.startBalance)||0); // EPF: locked savings
   for(const t of state.transactions){
+    if(upto&&t.date>upto)continue;
     const a=Number(t.amount)||0;
     if(t.type==='expense'){
       if(t.acType==='bank'&&bk[t.acId]!==undefined)bk[t.acId]-=a;

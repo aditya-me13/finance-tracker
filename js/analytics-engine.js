@@ -226,3 +226,151 @@ function aeComposition(){
     return{assets,liabilities,totA,totL,netWorth:aeR2(totA-totL)};
   });
 }
+
+/* ── Spending (part 2) ── */
+const AE_PERSONAL=['fixed','essential','discretionary'];
+const aeIsPersonal=t=>isSpend(t)&&AE_PERSONAL.includes(aeExpClass(t)); // personal spending entry (your share)
+const aeAddDays=(iso,n)=>{const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()+n);return dateToStr(d);};
+const aeDaysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
+/* First and last day with data inside [from, to]: from your first entry, up to today */
+function aeObserved(from,to){
+  let first='';state.transactions.forEach(t=>{if(t.date&&(!first||t.date<first))first=t.date;});
+  const t=today(),a=first&&first>from?first:from,b=to<t?to:t;
+  return first&&a<=b?{from:a,to:b,days:aeDaysBetween(a,b)+1}:null;
+}
+/* Value at quantile q (0..1) of a sorted array, linear between neighbours */
+function aeQuantile(sorted,q){
+  if(!sorted.length)return 0;
+  const p=(sorted.length-1)*q,lo=Math.floor(p),hi=Math.ceil(p);
+  return sorted[lo]+(sorted[hi]-sorted[lo])*(p-lo);
+}
+/* Personal spending per day in [from, to]: {date: {amt, n}} (days with none are absent) */
+function aePersonalDaily(from,to){
+  return aeMemo(`pday|${from}|${to}`,()=>{
+    const m={};
+    aTxnsInRange(from,to).forEach(t=>{if(!aeIsPersonal(t))return;const d=m[t.date]=m[t.date]||{amt:0,n:0};d.amt+=shareAmount(t);d.n++;});
+    Object.values(m).forEach(d=>d.amt=aeR2(d.amt));
+    return m;
+  });
+}
+/* Daily spending statistics over the observed days of [from, to] (days without spending count as ₹0) */
+function aeDailyStats(from,to){
+  return aeMemo(`dstat|${from}|${to}`,()=>{
+    const ob=aeObserved(from,to);if(!ob)return null;
+    const m=aePersonalDaily(ob.from,ob.to),vals=[];
+    for(let d=ob.from,i=0;d<=ob.to&&i<4000;d=aeAddDays(d,1),i++)vals.push(m[d]?m[d].amt:0);
+    const s=vals.slice().sort((a,b)=>a-b),total=aeSum(vals,v=>v);
+    let maxDay='',max=0;Object.entries(m).forEach(([d,v])=>{if(d>=ob.from&&d<=ob.to&&v.amt>max){max=v.amt;maxDay=d;}});
+    return{days:vals.length,total:aeR2(total),avg:aeR2(total/vals.length),median:aeR2(aeQuantile(s,.5)),p25:aeR2(aeQuantile(s,.25)),p75:aeR2(aeQuantile(s,.75)),
+      zeroDays:vals.filter(v=>v<0.005).length,max:aeR2(max),maxDay};
+  });
+}
+
+/* Spending by class per month (fixed, EMIs, essential, discretionary) and income, for the months of a
+   range (a range under 3 months shows the 6 months up to its end, like aeAllocSeries) */
+function aeClassSeries(from,to){
+  return aeMemo(`cls|${from}|${to}`,()=>{
+    const s=aeAllocSeries(from,to);
+    return{months:s.months,extended:s.extended,rows:s.rows.map(r=>({mk:r.mk,fixed:r.fixed,debt:r.debt,essential:r.essential,discretionary:r.discretionary,income:r.income,
+      total:aeR2(r.fixed+r.debt+r.essential+r.discretionary)}))};
+  });
+}
+
+/* Category change, like for like: the last month cycle of the range against the previous one. If the
+   last cycle is still running, both are cut to the same number of days (1st–29th vs 1st–29th), so a
+   half-finished month isn't compared with a full one. Also the average of the 3 complete cycles before.
+   Personal spending only (your share; EMIs and "Saving / investing" left out). */
+function aeCategoryChange(from,to){
+  return aeMemo(`catchg|${from}|${to}`,()=>{
+    const mk=mkOf(to),cur=mkRange(mk),prevMK=shiftMK(mk,-1),prev=mkRange(prevMK),t=today();
+    const curTo=cur.to<t?cur.to:t,partial=curTo<cur.to;
+    const n=aeDaysBetween(cur.from,curTo);
+    const prevTo=partial?(aeAddDays(prev.from,n)<prev.to?aeAddDays(prev.from,n):prev.to):prev.to;
+    const byCat=(a,b)=>{const m={};aTxnsInRange(a,b).forEach(x=>{if(aeIsPersonal(x))m[x.category]=(m[x.category]||0)+shareAmount(x);});return m;};
+    const c=byCat(cur.from,curTo),p=byCat(prev.from,prevTo);
+    const avgMs=[1,2,3].map(i=>shiftMK(mk,-i)).filter(x=>x>=aeFirstMK());
+    const avgs={};avgMs.forEach(x=>{const r=mkRange(x),m=byCat(r.from,r.to);Object.entries(m).forEach(([k,v])=>avgs[k]=(avgs[k]||0)+v);});
+    const cats=[...new Set([...Object.keys(c),...Object.keys(p)])];
+    const rows=cats.map(cat=>{const now=aeR2(c[cat]||0),before=aeR2(p[cat]||0);return{cat,now,before,change:aeR2(now-before),pct:before>0.004?(now-before)/before:null,avg3:avgMs.length?aeR2((avgs[cat]||0)/avgMs.length):null};})
+      .sort((a,b)=>Math.max(b.now,b.before)-Math.max(a.now,a.before));
+    // fastest growing: biggest rise in ₹ among categories that had at least ₹500 before (no tiny-base %)
+    const grow=rows.filter(r=>r.before>=500&&r.change>0).sort((a,b)=>b.change-a.change)[0]||null;
+    // steadiest: lowest variation (std ÷ mean) over the last 6 complete cycles, needing spending in 4+ of them
+    const six=[1,2,3,4,5,6].map(i=>shiftMK(mk,-i)).filter(x=>x>=aeFirstMK());
+    const per=six.map(x=>{const r=mkRange(x);return byCat(r.from,r.to);});
+    let stable=null;
+    if(six.length>=4)[...new Set(per.flatMap(m=>Object.keys(m)))].forEach(cat=>{
+      const v=per.map(m=>m[cat]||0);if(v.filter(x=>x>0).length<4)return;
+      const mean=aeSum(v,x=>x)/v.length,sd=Math.sqrt(aeSum(v,x=>(x-mean)**2)/v.length),cv=mean>0?sd/mean:Infinity;
+      if(!stable||cv<stable.cv)stable={cat,cv,mean:aeR2(mean)};
+    });
+    return{mk,prevMK,cur:{from:cur.from,to:curTo},prev:{from:prev.from,to:prevTo},partial,rows,grow,stable,avgMonths:avgMs.length};
+  });
+}
+
+/* Average personal spending per weekday over the observed days of the range: total on that weekday ÷
+   how many of that weekday there were (days without spending count). wd 0 = Sunday. */
+function aeWeekday(from,to){
+  return aeMemo(`wday|${from}|${to}`,()=>{
+    const ob=aeObserved(from,to);if(!ob)return null;
+    const tot=[0,0,0,0,0,0,0],cnt=[0,0,0,0,0,0,0],catWk={},catWe={};
+    for(let d=ob.from,i=0;d<=ob.to&&i<4000;d=aeAddDays(d,1),i++)cnt[new Date(d+'T00:00:00').getDay()]++;
+    aTxnsInRange(ob.from,ob.to).forEach(t=>{
+      if(!aeIsPersonal(t))return;
+      const wd=new Date(t.date+'T00:00:00').getDay(),a=shareAmount(t),we=wd===0||wd===6;
+      tot[wd]+=a;(we?catWe:catWk)[t.category]=((we?catWe:catWk)[t.category]||0)+a;
+    });
+    const wkDays=cnt[1]+cnt[2]+cnt[3]+cnt[4]+cnt[5],weDays=cnt[0]+cnt[6];
+    const wkTot=tot[1]+tot[2]+tot[3]+tot[4]+tot[5],weTot=tot[0]+tot[6];
+    const cats=[...new Set([...Object.keys(catWk),...Object.keys(catWe)])].map(cat=>({cat,
+      weekday:wkDays?aeR2((catWk[cat]||0)/wkDays):0,weekend:weDays?aeR2((catWe[cat]||0)/weDays):0}))
+      .sort((a,b)=>(b.weekday+b.weekend)-(a.weekday+a.weekend)).slice(0,6);
+    return{from:ob.from,to:ob.to,avg:tot.map((v,i)=>cnt[i]?aeR2(v/cnt[i]):0),total:tot.map(aeR2),count:cnt,
+      weekday:wkDays?aeR2(wkTot/wkDays):0,weekend:weDays?aeR2(weTot/weDays):0,wkDays,weDays,cats};
+  });
+}
+
+/* Recurring commitments today: recurring expense rules (monthly cost: weekly ×52/12, daily ×365/12, your
+   share), loan EMIs still running, and ongoing SIPs. Subscriptions are told apart by name / category. */
+const AE_SUBS=/netflix|spotify|prime|hotstar|disney|youtube|apple|icloud|google one|zee5|sonyliv|jiocinema|gaana|wynk|audible|kindle|subscription|ott|membership|chatgpt|claude|notion|canva|adobe|microsoft|office 365|dropbox/i;
+function aeCommitments(){
+  return aeMemo('commit',()=>{
+    const items=[],t=today(),horizon=aeAddDays(t,30),perMonth={monthly:1,weekly:52/12,daily:365/12};
+    (state.recurring||[]).filter(r=>r.active&&r.type==='expense').forEach(r=>{
+      const amt=Number(r.myShare!==undefined?r.myShare:r.amount)||0;
+      const kind=AE_SUBS.test(`${r.name||''} ${r.category||''} ${r.desc||''}`)?'subscription':'fixed';
+      const next=nextRecurDate(r,r.lastGeneratedDate||r.startDate);
+      items.push({kind,name:r.name||r.category,category:r.category,each:amt,freq:r.frequency,monthly:aeR2(amt*(perMonth[r.frequency]||1)),next,forOthers:!!r.forOthers,id:r.id});
+    });
+    (state.loans||[]).filter(l=>(Number(l.outstanding)||0)>0.004&&(Number(l.emiAmount)||0)>0).forEach(l=>{
+      const ds=getDueDateStatus(l);
+      items.push({kind:'emi',name:l.name,each:Number(l.emiAmount),freq:'monthly',monthly:aeR2(Number(l.emiAmount)),next:ds&&ds.due?dateToStr(ds.due):'',id:l.id});
+    });
+    (state.investments.holdings||[]).filter(h=>h.sipAuto).forEach(h=>{
+      const nx=sipAutoNext(h);if(!nx)return;
+      items.push({kind:'sip',name:h.name,each:Number(h.monthlyAmount)||0,freq:'monthly',monthly:aeR2(Number(h.monthlyAmount)||0),next:nx.date,id:h.id});
+    });
+    const sum=k=>aeR2(aeSum(items.filter(i=>k.includes(i.kind)),i=>i.monthly));
+    const upcoming=items.filter(i=>i.next&&i.next>=t&&i.next<=horizon).sort((a,b)=>a.next.localeCompare(b.next));
+    return{items:items.sort((a,b)=>b.monthly-a.monthly),subs:sum(['subscription']),fixed:sum(['fixed']),emi:sum(['emi']),sip:sum(['sip']),
+      spendMonthly:sum(['subscription','fixed','emi']),upcoming};
+  });
+}
+/* What recurring rules, EMIs and SIP installments actually took per month (last 6 cycles up to the range end) */
+function aeRecurringHistory(to){
+  return aeMemo(`rech|${to}`,()=>{
+    const end=mkOf(to),first=aeFirstMK(),out=[];
+    for(let i=5;i>=0;i--){
+      const mk=shiftMK(end,-i);if(mk<first)continue;
+      const{from:a,to:b}=mkRange(mk);let rec=0,emi=0,sip=0;
+      state.transactions.forEach(t=>{
+        if(t.date<a||t.date>b)return;
+        if(t.type==='expense'&&t.loanId)emi+=realAmount(t);
+        else if(t.type==='expense'&&t.recurringId)rec+=t.forOthers?realAmount(t):shareAmount(t);
+        else if(t.type==='invest'&&t.sipNo)sip+=Number(t.amount)||0;
+      });
+      out.push({mk,rec:aeR2(rec),emi:aeR2(emi),sip:aeR2(sip)});
+    }
+    return out;
+  });
+}

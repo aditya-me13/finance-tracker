@@ -136,6 +136,7 @@ function renderAnalytics(){
 
   renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,others.length,othersAmt);
   renderAnalyticsOverview();
+  renderAnalyticsSpending();
   renderBvaChart(exps,from,to);
   renderAnExpDonut(exps);
   renderAnIncDonut(incs);
@@ -473,6 +474,16 @@ function anDrillData(sp){
     const names={income:'Income',spend:'Personal spending',others:'Paid for others',debt:'EMIs',invested:'Invested'};
     const basis={income:'amount received',spend:'your share',others:'full amount paid',debt:'EMI paid',invested:'money into investments, less money taken out'};
     return{title:names[sp.bucket]||'Payments',sub:sp.mk?`${mkShortLabel(sp.mk)} · ${anRangeLabel(f,tt)}`:anRangeLabel(f,tt),amt:b.amt,basis:basis[sp.bucket]||'',txns:b.txns};
+  }
+  if(sp.kind==='cat'){ // a category's personal spending over a period (Category changes)
+    const tx=aTxnsInRange(sp.from,sp.to).filter(t=>aeIsPersonal(t)&&t.category===sp.cat);
+    return{title:sp.cat,sub:anRangeLabel(sp.from,sp.to),amt:shareAmount,basis:'your share',txns:tx};
+  }
+  if(sp.kind==='wday'){ // personal spending on one weekday over a period (Weekday vs weekend)
+    const w=aeWeekday(sp.from,sp.to),n=w?w.count[sp.wd]:0;
+    const tx=aTxnsInRange(sp.from,sp.to).filter(t=>aeIsPersonal(t)&&new Date(t.date+'T00:00:00').getDay()===sp.wd);
+    const tot=tx.reduce((s,t)=>s+shareAmount(t),0),name=AN_WD_FULL[sp.wd];
+    return{title:`${name}s`,sub:anRangeLabel(sp.from,sp.to),amt:shareAmount,basis:`your share · ${fmt(n?tot/n:0)} a ${name} over ${n} ${name}s`,txns:tx};
   }
   if(sp.kind==='essentials'){
     const r=aeRunway(),ms=r.ess.months,f=mkRange(ms[0]).from,tt=ms.length?mkRange(ms[ms.length-1]).to:to,b=aeBucketTxns(f,tt,'essentials');

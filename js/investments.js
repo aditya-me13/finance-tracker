@@ -195,6 +195,13 @@ function onHoldTypeChange(){
   const t=document.getElementById('inv-hold-type').value;
   const prev=document.getElementById('inv-hold-tkresults').dataset.type;
   if(isExchangeTraded(t)&&prev&&prev!==t)clearPickedTicker();
+  // A SIP is debited from a bank each month: a new one starts on "Direct Bank Account" (the default
+  // bank), not on investment-account cash, which is often ₹0 and would refuse the first installment
+  if(t==='sip'&&!document.getElementById('inv-hold-id').value&&state.banks.length&&document.getElementById('inv-hold-fund-mode').value==='inv'){
+    document.getElementById('inv-hold-fund-mode').value='bank';
+    fillInvHoldBankOpts(defaultAccountId('bank')||state.banks[0].id);
+    toggleHoldFundingFields();
+  }
   toggleHoldLookupFields();
 }
 async function searchTicker(){
@@ -440,11 +447,19 @@ function openInvHoldModal(accId, holdId){
 }
 
 let _savingHold=false;
+/* The button says "Adding…" while the save runs (it may wait for the fund's NAV), and an unexpected
+   error is shown instead of leaving the window open with no explanation */
 async function saveInvHolding(){
   if(_savingHold)return;
   _savingHold=true;
-  try{await _saveInvHoldingImpl();}finally{_savingHold=false;}
+  const btn=document.getElementById('inv-hold-save-btn'),label=btn.textContent;
+  btn.disabled=true;btn.textContent=label==='Add'?'Adding…':'Saving…';
+  try{await _saveInvHoldingImpl();}
+  catch(e){console.error(e);toast('Could not save the holding: '+((e&&e.message)||e));}
+  finally{_savingHold=false;btn.disabled=false;btn.textContent=label;}
 }
+/* "Not enough money" shown under the account the money comes from (scrolled into view), not as a toast */
+function holdCashError(fundMode,msg){fieldError(fundMode==='bank'?'inv-hold-bank':'inv-hold-acc',msg);}
 async function _saveInvHoldingImpl(){
   const id=document.getElementById('inv-hold-id').value;
   const accountId=document.getElementById('inv-hold-acc').value;
@@ -512,7 +527,7 @@ async function _saveInvHoldingImpl(){
       :(Number(h.units)||0)*(Number(h.buyPrice)||0);
     const sameSource=(h.sourceKey||`inv:${h.accountId}`)===sourceKey;
     const availForThis=(fundMode==='bank'?(bal.bk[bankId]||0):(bal.iv[accountId]||0))+(sameSource?oldAmount:0);
-    if(newAmount>availForThis){toast(`Insufficient cash — only ${fmt(availForThis)} available in this account`);return;}
+    if(newAmount>availForThis){holdCashError(fundMode,`Not enough money: this needs ${fmt(newAmount)}, but only ${fmt(availForThis)} is available here.`);return;}
     if(h.type==='sip'&&h.seriesTxnIds?.length){
       state.transactions=state.transactions.filter(x=>!h.seriesTxnIds.includes(x.id));
     }else if(h.txnId){
@@ -543,7 +558,7 @@ async function _saveInvHoldingImpl(){
   }else{
     const avail=bal.iv[accountId]||0;
     const directAvail=fundMode==='bank'?(bal.bk[bankId]||0):avail;
-    if(newAmount>directAvail){toast(`Insufficient cash — only ${fmt(directAvail)} available in this account${fundMode==='bank'?' / bank account':''}.`);return;}
+    if(newAmount>directAvail){holdCashError(fundMode,`Not enough money: this needs ${fmt(newAmount)}, but only ${fmt(directAvail)} is available here.`);return;}
     if(isSip){
       const liveNav=sipNav;
       const hid=uid();
@@ -725,7 +740,7 @@ function saveAutoSipHolding(o){
     if(!rebuild&&o.months<logged.length){fieldError('inv-hold-buy',`${logged.length} installments are already logged. Enter at least ${logged.length} (exactly ${logged.length} stops the SIP now).`);return;}
     const refund=rebuild?sipLoggedAmount(h,o.sourceKey):0;
     const dueNew=(rebuild?dueAll.length:Math.max(0,dueAll.length-logged.length))*o.amount;
-    if(dueNew>0.004&&dueNew>avail+refund+0.004){toast(`Insufficient cash: ${fmt(dueNew)} is due now, only ${fmt(avail+refund)} available in this ${where}`);return;}
+    if(dueNew>0.004&&dueNew>avail+refund+0.004){holdCashError(o.fundMode,`Not enough money: ${fmt(dueNew)} is due now, but this ${where} has ${fmt(avail+refund)}. Pick a later first installment or another account.`);return;}
     if(rebuild){
       const gone=new Set(logged.map(t=>t.id).concat(h.seriesTxnIds||[]));
       state.transactions=state.transactions.filter(t=>!gone.has(t.id));
@@ -736,7 +751,7 @@ function saveAutoSipHolding(o){
     state.transactions.forEach(t=>{if(t.holdingId===h.id)t.name=o.name;});
   }else{
     const dueNow=dueAll.length*o.amount;
-    if(dueNow>0.004&&dueNow>avail+0.004){toast(`Insufficient cash: ${fmt(dueNow)} is due now (${dueAll.length} installment${dueAll.length===1?'':'s'}), only ${fmt(avail)} available in this ${where}`);return;}
+    if(dueNow>0.004&&dueNow>avail+0.004){holdCashError(o.fundMode,`Not enough money: ${fmt(dueNow)} is due now (${dueAll.length} installment${dueAll.length===1?'':'s'}), but this ${where} has ${fmt(avail)}. Pick a later first installment or another account.`);return;}
     h={id:uid(),accountId:o.accountId,type:'sip',date:o.date,name:o.name,units:0,buyPrice:0,avgPriceFixed:true,nav:o.nav,symbol:o.symbol,schemeCode:o.schemeCode,txnId:'',seriesTxnIds:[],monthlyAmount:o.amount,durationMonths:o.months,sipSeries:true,sipAuto:true,sourceKey:o.sourceKey};
     state.investments.holdings.push(h);
   }

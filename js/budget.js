@@ -44,24 +44,28 @@ function renderBudget(){
   budCats.forEach(cat=>{
     const catBud=(state.categoryBudgets[cat]||0)*per.months;
     const catSpent=sumShare(exps.filter(e=>e.category===cat));
-    const cpct=catBud>0?Math.min((catSpent/catBud)*100,100):0;
+    const ratio=catBud>0?catSpent/catBud:0;
     const cw=catBud>0&&catSpent>=catBud*.8,co=catBud>0&&catSpent>=catBud;
     const ci=state.categories.expense.indexOf(cat),col=cpal(ci>=0?ci:0);
+    const tone=co?'#dc2626':cw?'#b45309':'#78716c',left=catBud-catSpent;
+    // rounded figures that still add up (₹378 of ₹3,000 → ₹2,622 left), and never "100%" while under budget
+    const leftR=Math.round(catBud)-Math.round(catSpent),pctR=co?Math.round(ratio*100):Math.min(99,Math.round(ratio*100));
+    // Over budget, the bar spans what was spent: the budget is a marked share of it and the part past
+    // the budget is striped, so 250% looks like 250% instead of a full bar like 101%
+    const mark=co&&catSpent>0?catBud/catSpent*100:100;
+    const bar=co
+      ?`<i class="cb-fill po" style="width:${mark.toFixed(2)}%"></i><i class="cb-past" style="left:${mark.toFixed(2)}%"></i><b class="cb-mark" style="left:${mark.toFixed(2)}%"></b>`
+      :`<i class="cb-fill ${cw?'pw':'ps'}" style="width:${Math.min(ratio*100,100).toFixed(2)}%"></i>`;
     const card=document.createElement('div');card.className='cat-bud-card'+(co?' over':cw?' warn':'');
     card.innerHTML=`
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-        <div style="display:flex;align-items:center;gap:6px;min-width:0;flex-shrink:1">
-          <span style="width:7px;height:7px;border-radius:50%;background:${col.fg};flex-shrink:0;display:inline-block"></span>
-          <span style="font-size:.82rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="${esc(cat)}">${esc(cat)}</span>
-          ${cw&&!co?'<span style="font-size:.68rem;background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:99px;font-weight:500;flex-shrink:0">Warning</span>':''}
-          ${co?'<span style="font-size:.68rem;background:#fee2e2;color:#be123c;padding:1px 6px;border-radius:99px;font-weight:500;flex-shrink:0">Over Budget</span>':''}
-        </div>
-        <div style="display:flex;align-items:center;gap:2px;flex-shrink:0">
-          <span class="num" style="font-size:.72rem;color:${co?'#ef4444':cw?'#d97706':'#78716c'}">${fmt(catSpent)} / ${fmt(catBud)}</span>
-          <span class="cat-src"></span>
-        </div>
+      <div class="cb-top">
+        <span class="cb-dot" style="background:${col.fg}"></span>
+        <span class="cb-name" title="${esc(cat)}">${esc(cat)}</span>
+        <span class="cb-pct num" style="color:${tone}" title="${co?'Over budget':cw?'Close to the budget':'Within budget'}">${pctR}%</span>
+        <span class="cat-src"></span>
       </div>
-      <div class="pt"><div class="pf ${co?'po':cw?'pw':'ps'}" style="width:${cpct}%"></div></div>`;
+      <div class="cb-bar" role="img" aria-label="${esc(cat)}: ${fmt(catSpent)} of ${fmt(catBud)}${co?', over budget':''}">${bar}</div>
+      <div class="cb-foot"><span>${anINR(catSpent)} of ${anINR(catBud)}</span><span style="color:${tone}"><span class="num" title="${anExact(Math.abs(left))}">${anINRs(Math.abs(leftR))}</span> ${left<-0.004?'over':'left'}</span></div>`;
     // Category names are user text: pass via a closure, not inline onclick
     const src=card.querySelector('.cat-src');src.innerHTML=calcSrcBtn('',cat+' spend');
     src.firstElementChild.onclick=()=>showCalcInLog([cat]);

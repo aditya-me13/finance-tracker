@@ -426,41 +426,238 @@ function aeCards(to){
   });
 }
 
-/* Roommate settlements (all roommates together: splits don't record who):
-   - fronted: what roommates owed you on bills you paid (bill − your share), all time
-   - recovered: money roommates paid you back (settlements received), all time
-   - owedToYou / youOwe / net: what's still open, as in the sidebar
-   - aging of what's still owed to you, by the bill's date
-   - days to settle: from each bill to the payment that cleared it (allocated payments, or the
-     "Settle Up" that marked it settled), weighted by amount */
+/* Roommate balance. Bills are split with all roommates together (splits don't record who) and you settle
+   the net, so everything here follows the one number the sidebar shows: computeSplitwiseBalance().net,
+   + when roommates owe you, − when you owe them. Each entry moves it (aeSplitDelta):
+   a bill you paid: + their part (bill − your share) · a bill a roommate paid: − your share ·
+   money you paid them: + · money they paid you: −.
+   History is counted back from today's net (net then = net now − every change since), so the line ends
+   exactly at the sidebar figure. */
+function aeSplitDelta(t){
+  const a=Number(t.amount)||0;
+  if(t.splitSettle==='received')return -a;
+  if(t.splitSettle==='paid')return a;
+  if(t.type!=='expense')return 0;
+  if(t.acType==='shared')return -splitShareOf(t);
+  return t.shared?Math.max(0,a-splitShareOf(t)):0;
+}
 function aeRoommates(to){
   return aeMemo(`rm|${to}`,()=>{
-    const alloc=buildSplitAllocMap(),sb=computeSplitwiseBalance(),t=today();
-    const fronted=state.transactions.filter(x=>x.type==='expense'&&x.shared&&x.acType!=='shared');
-    const recv=state.transactions.filter(x=>x.splitSettle==='received');
-    const rec=x=>Math.max(0,(Number(x.amount)||0)-splitShareOf(x));
-    const open=splitFrontedEntries(alloc);
-    const buckets=[[0,7,'0–7 days'],[8,15,'8–15 days'],[16,30,'16–30 days'],[31,1e9,'30+ days']].map(([a,b,label],i)=>{
-      const es=open.filter(e=>{const d=aeDaysBetween(e.t.date,t);return d>=a&&d<=b;});
-      return{i,label,amount:aeR2(aeSum(es,e=>e.out)),count:es.length,ids:es.map(e=>e.t.id)};
-    });
-    // days to settle
-    const byId=new Map(fronted.map(x=>[x.id,x]));let wDays=0,wAmt=0;
-    recv.forEach(p=>(p.allocations||[]).forEach(a=>{const bill=byId.get(a.id),amt=Number(a.amt)||0;if(!bill||amt<=0)return;wDays+=Math.max(0,aeDaysBetween(bill.date,p.date))*amt;wAmt+=amt;}));
-    const settleUps=state.transactions.filter(x=>x.splitSettle&&!(x.allocations||[]).length&&x.settled).sort((a,b)=>a.date.localeCompare(b.date));
-    fronted.filter(x=>x.settled).forEach(x=>{
-      const rest=rec(x)-(alloc[x.id]||0);if(rest<=0.004)return;
-      const su=settleUps.find(s=>s.date>=x.date);if(!su)return;
-      wDays+=aeDaysBetween(x.date,su.date)*rest;wAmt+=rest;
-    });
-    const oldest=open.slice().sort((a,b)=>a.t.date.localeCompare(b.t.date))[0]||null;
+    const net=aeR2(computeSplitwiseBalance().net),t=today();
+    const moves=state.transactions.filter(x=>x.date&&Math.abs(aeSplitDelta(x))>0.004).sort((a,b)=>a.date.localeCompare(b.date));
+    const netAt=d=>aeR2(net-aeSum(moves.filter(x=>x.date>d),aeSplitDelta));
+    // the balance has been open since the first entry after the last day it closed at ~₹0
+    let bal=net,since=moves.length?moves[0].date:'';
+    const days=[...new Set(moves.map(x=>x.date))].reverse();
+    for(let i=0;i<days.length;i++){
+      if(Math.abs(bal)<1){since=i?days[i-1]:'';break;}
+      bal-=aeSum(moves.filter(x=>x.date===days[i]),aeSplitDelta);
+    }
+    if(Math.abs(net)<1)since='';
+    const settles=moves.filter(x=>x.splitSettle),last=settles[settles.length-1]||null;
     const end=mkOf(to),first=aeFirstMK(),months=[];
+    for(let i=11;i>=0;i--){const m=shiftMK(end,-i);if(m>=first)months.push(m);}
+    if(!months.length)months.push(end);
+    const monthly=months.map(m=>{
+      const r=mkRange(m),inR=moves.filter(x=>x.date>=r.from&&x.date<=r.to),sum=f=>aeR2(aeSum(inR.filter(f),aeSplitDelta));
+      return{mk:m,from:r.from,to:r.to,
+        you:sum(x=>!x.splitSettle&&x.acType!=='shared'),      // their part of bills you paid (+)
+        they:sum(x=>!x.splitSettle&&x.acType==='shared'),     // your share of bills they paid (−)
+        settled:sum(x=>!!x.splitSettle),                       // money paid either way (±)
+        bal:netAt(r.to<t?r.to:t)};
+    });
+    return{net,since,sinceDays:since?aeDaysBetween(since,t):0,
+      last:last?{date:last.date,amount:aeR2(Number(last.amount)||0),dir:last.splitSettle}:null,
+      monthly,maxAbs:Math.max(1,...monthly.map(m=>Math.abs(m.bal)),Math.abs(net))};
+  });
+}
+/* The entries behind the roommate balance: since it was last ~₹0 (part 'open'), or one month's part
+   ('you' / 'they' / 'settled'). amt = how much each moved the balance (+ they owe you more). */
+function aeRoommateTxns(sp){
+  const r=aeRoommates(today());
+  let list=state.transactions.filter(x=>x.date&&Math.abs(aeSplitDelta(x))>0.004);
+  if(sp.part==='open')list=list.filter(x=>r.since&&x.date>=r.since);
+  else{
+    list=list.filter(x=>x.date>=sp.from&&x.date<=sp.to);
+    if(sp.part==='you')list=list.filter(x=>!x.splitSettle&&x.acType!=='shared');
+    else if(sp.part==='they')list=list.filter(x=>!x.splitSettle&&x.acType==='shared');
+    else if(sp.part==='settled')list=list.filter(x=>!!x.splitSettle);
+  }
+  return list;
+}
+
+/* ── Bank accounts & cash ──
+   For each bank account and cash: the balance today and at recent month ends; over the range, money in and
+   out (anything that moves its balance, transfers between your own accounts included), how many entries
+   touched it, payments (expenses) with their average and largest, where its money went (spending by
+   category, card bills, investing, moved to your other accounts) and payment sizes. Uses each entry's own
+   date (a payment spread over months still left the account on its day). */
+const AE_SIZES=[[0,200,'Under ₹200'],[200,1000,'₹200 – 1K'],[1000,5000,'₹1K – 5K'],[5000,20000,'₹5K – 20K'],[20000,Infinity,'₹20K +']];
+/* Signed change an entry makes to account key ('bank:<id>' or 'cash'), as computeBal counts it */
+function aeAcctDelta(t,key){
+  const a=Number(t.amount)||0;
+  const on=(type,id)=>type==='cash'?key==='cash':!!type&&key===`${type}:${id}`;
+  if(t.type==='expense')return on(t.acType,t.acId)?-a:0;
+  if(t.type==='income')return on(t.destType,t.destId)?a:0;
+  if(t.type==='transfer')return t.fromKey===t.toKey?0:(t.toKey===key?a:0)-(t.fromKey===key?a:0);
+  if(t.type==='invest')return key!=='cash'&&t.sourceKey===key?-a:0;
+  if(t.type==='divest')return t.destKey===key?a:0;
+  if(t.type==='epfw')return key!=='cash'&&t.destKey===key?a:0;
+  return 0;
+}
+/* What an entry is, seen from the account it moved (d = its delta there) */
+function aeAcctGroup(t,d){
+  if(t.type==='expense'||t.type==='income')return t.category||(d<0?'Other':'Income');
+  if(t.type==='transfer'){
+    const k=(d<0?t.toKey:t.fromKey)||'';
+    if(/^cc:/.test(k))return d<0?'Card bills':'From cards';
+    if(/^inv:/.test(k))return d<0?'Investing':'From investments';
+    return d<0?'To your accounts':'From your accounts';
+  }
+  if(t.type==='invest')return'Investing';
+  if(t.type==='divest')return'From investments';
+  if(t.type==='epfw')return'Provident Fund';
+  return'Other';
+}
+const aeSizeOf=a=>AE_SIZES.findIndex(([lo,hi])=>a>=lo&&a<hi);
+function aeBanks(from,to){
+  return aeMemo(`banks|${from}|${to}`,()=>{
+    const b=computeBal(),cur=curMK(),end=mkOf(to),first=aeFirstMK(),months=[];
     for(let i=5;i>=0;i--){const m=shiftMK(end,-i);if(m>=first)months.push(m);}
-    const monthly=months.map(m=>{const r=mkRange(m),inR=x=>x.date>=r.from&&x.date<=r.to;
-      return{mk:m,fronted:aeR2(aeSum(fronted.filter(inR),rec)),recovered:aeR2(aeSum(recv.filter(inR),x=>x.amount))};});
-    return{totalFronted:aeR2(aeSum(fronted,rec)),recovered:aeR2(aeSum(recv,x=>x.amount)),
-      owedToYou:aeR2(sb.fronted+sb.paid),youOwe:aeR2(sb.owed+sb.received),net:aeR2(sb.net),
-      buckets,avgDays:wAmt>0?wDays/wAmt:null,oldest:oldest?{date:oldest.t.date,days:aeDaysBetween(oldest.t.date,t),out:aeR2(oldest.out),desc:oldest.t.desc||oldest.t.category}:null,
-      openCount:open.length,monthly,outById:Object.fromEntries(open.map(e=>[e.t.id,e.out]))};
+    if(!months.length)months.push(end);
+    const ends=months.map(m=>m>=cur?b:computeBal(mkRange(m).to));
+    const accts=state.banks.map(x=>({key:`bank:${x.id}`,id:x.id,name:x.name,kind:'bank',inNW:x.includeInNetWorth!==false,bal:b.bk[x.id]||0,
+      trend:ends.map(e=>aeR2(e.bk[x.id]||0))}))
+      .concat([{key:'cash',id:'cash',name:'Cash',kind:'cash',inNW:true,bal:b.ca,trend:ends.map(e=>aeR2(e.ca))}]);
+    const tx=state.transactions.filter(t=>t.date>=from&&t.date<=to);
+    const rows=accts.map(a=>{
+      let inAmt=0,outAmt=0,n=0;const out={},pays=[],sizes=AE_SIZES.map(()=>0);
+      tx.forEach(t=>{
+        const d=aeAcctDelta(t,a.key);if(Math.abs(d)<0.005)return;
+        n++;
+        if(d>0)inAmt+=d;
+        else{outAmt-=d;const g=aeAcctGroup(t,d);out[g]=(out[g]||0)-d;}
+        if(t.type==='expense'&&d<0){pays.push(-d);sizes[aeSizeOf(-d)]++;}
+      });
+      Object.keys(out).forEach(k=>out[k]=aeR2(out[k]));
+      return{...a,bal:aeR2(a.bal),inAmt:aeR2(inAmt),outAmt:aeR2(outAmt),n,pays:pays.length,
+        payAvg:pays.length?aeR2(aeSum(pays,x=>x)/pays.length):0,payMax:pays.length?aeR2(Math.max(...pays)):0,out,sizes};
+    }).filter(r=>r.n||Math.abs(r.bal)>0.004||r.trend.some(v=>Math.abs(v)>0.004));
+    // columns of the "where the money went" grid: the biggest outflows across accounts, the rest as Other
+    const tot={};rows.forEach(r=>Object.entries(r.out).forEach(([g,v])=>tot[g]=(tot[g]||0)+v));
+    const ranked=Object.keys(tot).sort((x,y)=>tot[y]-tot[x]),top=ranked.slice(0,ranked.length>8?7:8);
+    const groups=top.concat(ranked.length>top.length?['Other']:[]);
+    rows.forEach(r=>{
+      r.cells=groups.map(g=>g==='Other'?aeR2(aeSum(Object.entries(r.out).filter(([k])=>!top.includes(k)),e=>e[1])):r.out[g]||0);
+    });
+    return{from,to,months,rows,groups,top};
+  });
+}
+/* Entries behind one figure of aeBanks: {key, dir 'in' | 'out' | 'all', group?, size?} */
+function aeBankTxns(sp,from,to){
+  const r=aeBanks(from,to),top=r.top;
+  return state.transactions.filter(t=>{
+    if(t.date<from||t.date>to)return false;
+    const d=aeAcctDelta(t,sp.key);if(Math.abs(d)<0.005)return false;
+    if(sp.dir==='in'&&d<0||sp.dir==='out'&&d>0)return false;
+    if(sp.group){const g=aeAcctGroup(t,d);if(sp.group==='Other'?top.includes(g):g!==sp.group)return false;}
+    if(sp.size!==undefined&&(t.type!=='expense'||aeSizeOf(-d)!==sp.size))return false;
+    return true;
+  });
+}
+
+/* ── Wealth (part 4) ── */
+/* Complete month cycles before the current one, newest last (up to n, from your first entry) */
+function aeCompleteMonths(n){
+  const cur=curMK(),first=aeFirstMK(),out=[];
+  for(let i=n;i>=1;i--){const m=shiftMK(cur,-i);if(m>=first)out.push(m);}
+  return out;
+}
+const aeEpfIn=(from,to)=>aeSum(state.transactions.filter(t=>t.type==='epf'&&t.date>=from&&t.date<=to),t=>t.amount);
+
+/* FIRE inputs from your data: corpus = investments + Provident Fund today; monthly investing = average
+   money moved into investments + Provident Fund credits over the last 6 complete months; monthly
+   expenses = average personal spending + paid for others over the same months (EMIs left out: loans end
+   before retirement). Everything else is a common default the user can change. */
+function aeFireDefaults(){
+  const b=computeBal(),ms=aeCompleteMonths(6),n=ms.length||1;
+  let inv=0,epf=0,exp=0;
+  ms.forEach(m=>{const r=mkRange(m),f=aeFlows(r.from,r.to);inv+=f.invested;exp+=f.spend+f.others;epf+=aeEpfIn(r.from,r.to);});
+  // whole rupees: an estimate doesn't need paise
+  return{age:'',retireAge:'',corpus:Math.round(b.investWorth+b.totEPF),monthly:Math.round(Math.max(0,(inv+epf)/n)),stepUp:5,
+    expenses:Math.round(exp/n),inflation:6,swr:4,returns:[8,10,12],basisMonths:ms.length};
+}
+/* Projection, year by year: the corpus grows monthly at each scenario's return with the monthly
+   investment added (raised by stepUp % every year); the target each year is that year's expenses
+   (today's, grown by inflation) ÷ the withdrawal rate. FI = the first year the corpus reaches the target.
+   Amounts are in future rupees. */
+function aeFireProject(p){
+  const num=(v,d)=>{const x=Number(v);return isFinite(x)&&v!==''&&v!==null?x:d;};
+  const corpus0=Math.max(0,num(p.corpus,0)),monthly=Math.max(0,num(p.monthly,0)),step=num(p.stepUp,0)/100;
+  const exp=Math.max(0,num(p.expenses,0)),infl=num(p.inflation,6)/100,swr=Math.max(.005,num(p.swr,4)/100);
+  const H=50,target=[],years=[];
+  for(let y=0;y<=H;y++){years.push(y);target.push(exp*12*Math.pow(1+infl,y)/swr);}
+  const scen=(p.returns||[8,10,12]).map(r=>{
+    const i=Math.pow(1+num(r,10)/100,1/12)-1,series=[corpus0];let c=corpus0,m=monthly;
+    for(let y=1;y<=H;y++){for(let k=0;k<12;k++)c=c*(1+i)+m;m*=1+step;series.push(c);}
+    const fi=series.findIndex((v,y)=>v>=target[y]&&target[y]>0);
+    return{r:num(r,10),series,fiYear:fi<0?null:fi,fiCorpus:fi<0?null:series[fi]};
+  });
+  const hits=scen.map(s=>s.fiYear).filter(x=>x!==null);
+  const show=Math.min(H,Math.max(15,hits.length?Math.max(...hits)+5:30));
+  return{years:years.slice(0,show+1),target:target.slice(0,show+1),scen:scen.map(s=>({...s,series:s.series.slice(0,show+1)})),exp,swr};
+}
+
+/* Net worth change between the end of the month before `from` and the end of the month containing `to`,
+   explained (each bar from the transactions in between; whatever isn't covered lands in "Other", so the
+   bars always add up exactly):
+   income · spending (your share + paid for others) · roommates (bill parts you fronted − money paid back
+   + your share of bills others paid) · saved elsewhere (spending in "Saving / investing" categories) ·
+   Provident Fund credits · market gains (gains realised on sales in the period, plus, when the end is this
+   month, today's value − cost of the holdings: past prices aren't stored) · loans (new borrowing; EMIs
+   lower cash and the loan alike, so they net to zero) · other. Moving money into investments doesn't
+   change net worth. */
+function aeWaterfall(from,to){
+  return aeMemo(`wf|${from}|${to}`,()=>{
+    const startMK=shiftMK(mkOf(from),-1),endMK=mkOf(to),cur=curMK();
+    const a=mkRange(startMK).to,bEnd=mkRange(endMK).to,s=aeNetWorthAt(startMK),e=aeNetWorthAt(endMK);
+    const tx=state.transactions.filter(t=>t.date>a&&t.date<=bEnd);
+    let income=0,spend=0,room=0,epf=0,emi=0,outside=0,realised=0;
+    tx.forEach(t=>{
+      if(t.type==='income'){if(t.splitSettle)room+=Number(t.amount)||0;else income+=Number(t.amount)||0;}
+      else if(t.type==='expense'){
+        if(t.splitSettle){room-=Number(t.amount)||0;return;}
+        if(aeIsEmi(t)){emi+=realAmount(t);return;}
+        if(!t.forOthers&&aeExpClass(t)==='invest'){outside+=realAmount(t);return;}
+        const sh=t.forOthers?realAmount(t):shareAmount(t);spend+=sh;room-=realAmount(t)-sh;
+      }else if(t.type==='epf')epf+=Number(t.amount)||0;
+      else if(t.type==='divest'&&typeof t.costBasis==='number')realised+=(Number(t.amount)||0)-t.costBasis;
+    });
+    const market=aeR2(realised+(endMK>=cur?computeBal().totHoldingsValue-holdingsCostAt(today()):0));
+    // an EMI lowers cash and the loan by the same amount; what's left is new borrowing (or a loan edited)
+    const parts=[['Income',aeR2(income)],['Spending',-aeR2(spend)],['Roommates',aeR2(room)],['Saved elsewhere',-aeR2(outside)],
+      ['Provident Fund',aeR2(epf)],['Market gains',market],['Loans',aeR2(-(e.loans-s.loans)-emi)]];
+    const known=aeSum(parts,p=>p[1]),other=aeR2(e.total-s.total-known);
+    if(Math.abs(other)>=1)parts.push(['Other',other]);
+    return{startMK,endMK,start:aeR2(s.total),end:aeR2(e.total),parts:parts.filter(p=>Math.abs(p[1])>=0.5),emi:aeR2(emi),startAtCost:startMK<cur,endMarket:endMK>=cur};
+  });
+}
+
+/* Portfolio: per month, money put into holdings (buys from any source) and taken out (sale proceeds),
+   and what the holdings cost at each month end; today: current value. Last 12 cycles up to `to`. */
+function aePortfolio(to){
+  return aeMemo(`pf|${to}`,()=>{
+    const end=mkOf(to),first=aeFirstMK(),cur=curMK(),b=computeBal(),months=[];
+    for(let i=11;i>=0;i--){const m=shiftMK(end,-i);if(m>=first)months.push(m);}
+    if(!months.length)months.push(end);
+    const rows=months.map(m=>{const r=mkRange(m),inR=t=>t.date>=r.from&&t.date<=r.to;
+      return{mk:m,buys:aeR2(aeSum(state.transactions.filter(t=>t.type==='invest'&&inR(t)),t=>t.amount)),
+        sales:aeR2(aeSum(state.transactions.filter(t=>t.type==='divest'&&inR(t)),t=>t.amount)),
+        cost:aeR2(holdingsCostAt(m>=cur?today():r.to))};});
+    const cost=aeR2(holdingsCostAt(today())),value=aeR2(b.totHoldingsValue);
+    const realised=aeR2(aeSum(state.transactions.filter(t=>t.type==='divest'&&typeof t.costBasis==='number'),t=>t.amount-t.costBasis));
+    return{rows,cost,value,gain:aeR2(value-cost),gainPct:cost>0?(value-cost)/cost:null,
+      withdrawn:aeR2(aeSum(state.transactions.filter(t=>t.type==='divest'),t=>t.amount)),realised,
+      totalBuys:aeR2(aeSum(state.transactions.filter(t=>t.type==='invest'),t=>t.amount))};
   });
 }

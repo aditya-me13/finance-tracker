@@ -120,6 +120,7 @@ function updateRangeDisplay(){
 
 /* ── ANALYTICS RENDER ─────────────────────────────────────── */
 function renderAnalytics(){
+  aeReset(); // one calculation cache per render (js/analytics-engine.js)
   updateRangeDisplay();
   const{from,to}=getRangeDates();
   const allTxns=aTxnsInRange(from,to);
@@ -134,6 +135,7 @@ function renderAnalytics(){
   const owedToOthers=exps.filter(t=>t.acType==='shared').reduce((s,t)=>s+shareAmount(t),0);
 
   renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,others.length,othersAmt);
+  renderAnalyticsOverview();
   renderBvaChart(exps,from,to);
   renderAnExpDonut(exps);
   renderAnIncDonut(incs);
@@ -142,7 +144,8 @@ function renderAnalytics(){
   renderTrendChart(exps,from,to);
   renderTopCategories(exps);
   renderNetWorthChart();
-  renderSavingsRate(totalSpent,totalInc);
+  renderSavingsRate();
+  applyAnTab();
   if(anDrillSpec)renderAnDrill(); // keep an open payments panel in step with the range / new data
 }
 
@@ -355,71 +358,63 @@ function holdingsCostAt(upto){
   state.investments.holdings.forEach(h=>{if(!withBuy.has(h.id)&&h.date&&h.date<=upto)v+=holdMetrics(h).invested;});
   return Math.max(0,v);
 }
-/* Net worth at the end of each month cycle: the sidebar's Net Worth sum, i.e. liquid cash (bank + cash
-   − card dues) + investment-account cash + holdings + Provident Fund. The current month (and any later
-   one) values holdings at today's prices, so its point equals the sidebar; earlier months value them at
-   what was paid. */
+/* Net worth at the end of each month cycle (aeNetWorthAt): liquid cash + investments + Provident Fund
+   − loans, the sidebar's Net Worth sum. The current month values holdings at today's prices, so its
+   point equals the sidebar; earlier months at what was paid. "Breakdown" stacks the parts as bars. */
+let nwMode=(()=>{try{return localStorage.getItem('ft-nw-mode')==='parts'?'parts':'total';}catch(e){return'total';}})();
+function setNwMode(m){nwMode=m;try{localStorage.setItem('ft-nw-mode',m);}catch(e){}renderNetWorthChart();}
 function renderNetWorthChart(){
   const cur=curMK();
   const allMKs=new Set([cur]);
   state.transactions.forEach(t=>allMKs.add(mkOf(t.date)));
   const months=Array.from(allMKs).sort();
+  document.querySelectorAll('#nw-mode .tp').forEach(b=>{const on=b.dataset.m===nwMode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
   const empty=document.getElementById('an-nw-empty');
   if(months.length<1){empty.classList.remove('hidden');destroyChart('nw');return;}
   empty.classList.add('hidden');
-  const parts=months.map(mk=>{
-    const end=mkRange(mk).to,market=mk>=cur;
-    const b=mk===cur?computeBal():computeBal(end);
-    const hold=market?b.totHoldingsValue:holdingsCostAt(end);
-    const inv=b.totInvCash+hold;
-    return{liquid:b.liquid,inv,epf:b.totEPF,market,total:b.liquid+inv+b.totEPF};
-  });
+  const parts=months.map(aeNetWorthAt);
   const nwData=parts.map(p=>p.total);
-  const shortLbl=mkShortLabel;
   const colors=nwData.map(v=>v>=0?'rgba(34,197,94,.7)':'rgba(239,68,68,.7)');
-  // ₹ axis in Indian units (₹950, ₹45k, ₹3.2L, ₹1.5Cr), one unit for the whole axis, with just enough
-  // decimals that neighbouring ticks differ (₹2.6L, ₹2.61L, ₹2.62L for a narrow range)
-  const axis=(v,i,ticks)=>{
-    if(!v)return'₹0';
-    const max=Math.max(...ticks.map(t=>Math.abs(t.value))),[unit,suf]=max>=1e7?[1e7,'Cr']:max>=1e5?[1e5,'L']:max>=1e3?[1e3,'k']:[1,''];
-    const step=ticks.length>1?Math.abs(ticks[1].value-ticks[0].value)/unit:1;
-    let d=0;while(d<3&&Math.abs(Math.round(step*10**d)-step*10**d)>1e-6)d++;
-    return`${v<0?'−':''}₹${Number((Math.abs(v)/unit).toFixed(d))}${suf}`;
-  };
+  const line={type:'line',label:'Net Worth',data:nwData,borderColor:'#1c1917',borderWidth:2,pointBackgroundColor:colors,pointRadius:4,tension:.3,order:-1,
+    ...(nwMode==='total'?{fill:true,backgroundColor:'rgba(28,25,23,.05)'}:{})};
+  const bar=(label,key,col,sign=1)=>({type:'bar',label,data:parts.map(p=>sign*p[key]),backgroundColor:col+'b3',borderColor:col,borderWidth:1,borderRadius:3,stack:'nw'});
+  const sets=nwMode==='parts'?[line,bar('Liquid cash','liquid','#3b82f6'),bar('Investments','inv','#7c3aed'),bar('Provident Fund','epf','#b45309'),bar('Loans','loans','#ef4444',-1)]:[line];
   destroyChart('nw');
   CH.nw=new Chart(document.getElementById('an-networth').getContext('2d'),{
-    type:'line',
-    data:{labels:months.map(shortLbl),datasets:[
-      {label:'Net Worth',data:nwData,borderColor:'#1c1917',borderWidth:2,pointBackgroundColor:colors,pointRadius:4,fill:true,backgroundColor:'rgba(28,25,23,.05)',tension:.3},
-    ]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{
+    type:'bar', // mixed: the net worth line over (in Breakdown) stacked bars of its parts
+    data:{labels:months.map(mkShortLabel),datasets:sets},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:nwMode==='parts',position:'bottom',labels:{boxWidth:10,boxHeight:10,font:{family:'DM Sans',size:10},color:'#78716c'}},
+        tooltip:{filter:c=>c.datasetIndex===0,callbacks:{
         label:c=>`Net Worth: ${fmt(c.raw)}`,
-        afterLabel:c=>{const p=parts[c.dataIndex];return[`Liquid cash: ${fmt(p.liquid)}`,`Investments: ${fmt(p.inv)}${p.market?'':' (at cost)'}`,...(p.epf?[`Provident Fund: ${fmt(p.epf)}`]:[])];}}}},
-      scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
-        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:axis}}}}
+        afterLabel:c=>{const p=parts[c.dataIndex];return[`Liquid cash: ${fmt(p.liquid)}`,`Investments: ${fmt(p.inv)}${p.market?'':' (at cost)'}`,...(p.epf?[`Provident Fund: ${fmt(p.epf)}`]:[]),...(p.loans?[`Loans: −${fmt(p.loans)}`]:[])];}}}},
+      scales:{x:{stacked:true,grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
+        y:{stacked:nwMode==='parts',grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:anAxisINR}}}}
   });
 }
 
-function renderSavingsRate(totalSpent,totalInc){
+/* Savings rate for the range, on the same definitions as "Where your income goes" (aeFlows):
+   (kept as cash + invested) ÷ income, where spending is your share and EMIs are debt */
+function renderSavingsRate(){
   const wrap=document.getElementById('an-savings-content');
-  const rate=totalInc>0?Math.max(0,(totalInc-totalSpent)/totalInc*100):0;
-  const surplus=totalInc-totalSpent;
-  const pct=Math.min(rate,100);
+  const{from,to}=getRangeDates(),f=aeFlows(from,to);
+  const rate=f.savingsRate===null?0:f.savingsRate*100;
+  const saved=f.kept+f.invested;
+  const pct=Math.max(0,Math.min(rate,100));
   const color=rate>=30?'#166534':rate>=10?'#d97706':'#ef4444';
-  const label=rate>=50?'Excellent':rate>=30?'Good':rate>=10?'Fair':'Low';
+  const label=f.savingsRate===null?'No income':rate>=50?'Excellent':rate>=30?'Good':rate>=10?'Fair':'Low';
   wrap.innerHTML=`
     <div>
-      <div style="font-size:2rem;font-weight:700;font-family:'DM Mono',monospace;color:${color};letter-spacing:-.03em">${rate.toFixed(1)}%</div>
+      <div style="font-size:2rem;font-weight:700;font-family:'DM Mono',monospace;color:${color};letter-spacing:-.03em">${f.savingsRate===null?'—':rate.toFixed(1)+'%'}</div>
       <div style="font-size:.78rem;color:var(--text-muted);margin-top:2px">Savings Rate · <span style="color:${color};font-weight:500">${label}</span></div>
     </div>
     <div class="pt" style="margin-top:4px"><div class="pf" style="width:${pct}%;background:${color};opacity:.7;transition:width .5s ease"></div></div>
-    <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--text-muted);margin-top:2px">
-      <span>Saved: ${fmt(Math.max(0,surplus))}</span>
-      <span>Income: ${fmt(totalInc)}</span>
+    <div style="display:flex;justify-content:space-between;gap:8px;font-size:.72rem;color:var(--text-muted);margin-top:2px;flex-wrap:wrap">
+      <span>Saved: ${fmt(Math.max(0,saved))} <span title="Kept as cash ${fmt(f.kept)} + invested ${fmt(f.invested)}">(kept + invested)</span></span>
+      <span>Income: ${fmt(f.income)}</span>
     </div>
     <div style="background:#f4f3f0;border-radius:8px;padding:10px 12px;font-size:.78rem;color:#78716c;line-height:1.5">
-      ${rate>=30?'Great discipline. Keep building your emergency fund.':rate>=10?'Decent savings. Try to cut one category to improve.':'Consider reviewing your largest expense categories.'}
+      ${f.savingsRate===null?'Add income for this period to see your savings rate.':rate>=30?'Great discipline. Keep building your emergency fund.':rate>=10?'Decent savings. Try to cut one category to improve.':'Consider reviewing your largest expense categories.'}
     </div>`;
 }
 
@@ -471,6 +466,18 @@ function anDrillData(sp){
   }
   if(sp.kind==='owed')return{title:'Owed via Splitwise',sub:range,amt:shareAmount,basis:'your share of bills others paid',
     txns:spends().filter(t=>t.acType==='shared')};
+  // Overview cards
+  if(sp.kind==='accounts')return anAccountsDrill(sp.group);
+  if(sp.kind==='alloc'){
+    const f=sp.from||from,tt=sp.to||to,b=aeBucketTxns(f,tt,sp.bucket);
+    const names={income:'Income',spend:'Personal spending',others:'Paid for others',debt:'EMIs',invested:'Invested'};
+    const basis={income:'amount received',spend:'your share',others:'full amount paid',debt:'EMI paid',invested:'money into investments, less money taken out'};
+    return{title:names[sp.bucket]||'Payments',sub:sp.mk?`${mkShortLabel(sp.mk)} · ${anRangeLabel(f,tt)}`:anRangeLabel(f,tt),amt:b.amt,basis:basis[sp.bucket]||'',txns:b.txns};
+  }
+  if(sp.kind==='essentials'){
+    const r=aeRunway(),ms=r.ess.months,f=mkRange(ms[0]).from,tt=ms.length?mkRange(ms[ms.length-1]).to:to,b=aeBucketTxns(f,tt,'essentials');
+    return{title:'Essentials',sub:anRangeLabel(f,tt),amt:b.amt,basis:`fixed + essential (your share) + EMIs · ${fmt(r.ess.avg)} a month over ${r.estimate?'this month so far, scaled':ms.length+' month'+(ms.length===1?'':'s')}`,txns:b.txns};
+  }
   if(sp.kind==='others')return{title:'Paid for others',sub:anRangeLabel(from,to),amt:realAmount,basis:'full amount paid · not counted as your spending',
     txns:aTxnsInRange(from,to).filter(isForOthers)};
   if(sp.kind==='expCat')return{title:sp.cat,sub:anRangeLabel(from,to),amt:shareAmount,basis:'your share',
@@ -512,6 +519,7 @@ function closeAnDrill(){
 function renderAnDrill(){
   if(!anDrillSpec)return;
   const d=anDrillData(anDrillSpec);
+  if(d.rows)return renderAnDrillRows(d);
   const txns=d.txns.slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
   const total=txns.reduce((s,t)=>s+d.amt(t),0);
   document.getElementById('an-drill-title').textContent=d.title;
@@ -533,6 +541,31 @@ function renderAnDrill(){
     if(i++%2)row.classList.add('alt');
     list.appendChild(row);
   });
+}
+
+/* Accounts behind a balance (liquid money, or a Net worth composition group): rows, not payments */
+function anAccountsDrill(group){
+  const b=computeBal(),row=(name,amount,sub)=>({name,amount,sub});
+  if(group==='liquid'){
+    const rows=state.banks.filter(x=>x.includeInNetWorth!==false).map(x=>row(x.name,b.bk[x.id]||0,'Bank account'))
+      .concat([row('Cash',b.ca,'Cash')])
+      .concat(state.cards.filter(c=>Math.abs(b.cd[c.id]||0)>0.004).map(c=>row(c.name,-(b.cd[c.id]||0),'Card dues (subtracted)')));
+    return{title:'Liquid money',sub:'Banks counted in net worth + cash − card dues',rows,basis:'liquid money'};
+  }
+  const c=aeComposition(),g=c.assets.concat(c.liabilities).find(x=>x.key===group);
+  if(!g)return{title:'Accounts',sub:'',rows:[],basis:''};
+  const liab=c.liabilities.includes(g);
+  return{title:g.label,sub:liab?'Owed today':'Held today'+(['MF','Stock','ETF'].includes(group)?' · at the latest price':''),rows:g.items.map(i=>row(i.name,i.amount,'')),basis:liab?'owed':'value'};
+}
+function renderAnDrillRows(d){
+  const total=d.rows.reduce((s,r)=>s+r.amount,0);
+  document.getElementById('an-drill-title').textContent=d.title;
+  document.getElementById('an-drill-sub').textContent=d.sub||'';
+  document.getElementById('an-drill-total').innerHTML=`<span class="num">${fmt(total)}</span><span>${d.rows.length} account${d.rows.length===1?'':'s'} · ${d.basis}</span>`;
+  const list=document.getElementById('an-drill-list');
+  list.innerHTML=d.rows.length?d.rows.slice().sort((a,b)=>b.amount-a.amount).map((r,i)=>`<div class="an-acc-row${i%2?' alt':''}">
+    <div style="min-width:0"><div class="an-acc-name">${esc(r.name)}</div>${r.sub?`<div class="an-acc-sub">${esc(r.sub)}</div>`:''}</div>
+    <span class="num" style="color:${r.amount<0?'#ef4444':'inherit'}">${r.amount<0?'−':''}${fmt(Math.abs(r.amount))}</span></div>`).join(''):'<div class="an-drill-empty">No accounts here</div>';
 }
 
 /* Resizable width: drag the left edge (or arrow keys on it), double-click to reset; kept per device */

@@ -590,3 +590,82 @@ canvas{max-width:100%}
 .an-drill-resizing{cursor:col-resize;user-select:none}
 .an-drill-resizing .an-drill{transition:none}
 @media(max-width:600px){.an-drill{width:100vw}.an-drill-resizer{display:none}}
+
+/* ── Analytics tabs + Overview cards ───────────────────────── */
+.an-tabs{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid #ebe9e6;overflow-x:auto;scrollbar-width:none}
+.an-tabs::-webkit-scrollbar{display:none}
+.an-tab{position:relative;padding:9px 14px 10px;border:none;background:none;font:600 .82rem 'DM Sans',sans-serif;color:#a8a29e;cursor:pointer;white-space:nowrap}
+.an-tab:hover{color:#57534e}
+.an-tab.active{color:#1c1917}
+.an-tab.active::after{content:'';position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:#1c1917}
+.an-tab:focus-visible{outline:2px solid #a8a29e;outline-offset:-2px;border-radius:6px}
+.an-card{display:flex;flex-direction:column;gap:12px;min-width:0}
+.an-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.an-card-title{font-weight:600;font-size:.875rem}
+.an-card-sub{font-size:.72rem;color:var(--text-muted);margin-top:2px;line-height:1.4}
+.tg.tg-sm{padding:2px;flex:0 0 auto}.tg.tg-sm .tp{padding:3px 9px;font-size:.72rem;flex:0 0 auto}
+/* a figure that opens its payments / accounts */
+.an-link{display:inline-flex;align-items:baseline;gap:5px;padding:2px 4px;margin:-2px -4px;border:none;background:none;border-radius:6px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.an-link:hover,.an-link:focus-visible{background:#f4f3f0;outline:none}
+.an-link .an-go{align-self:center;color:var(--text-muted);opacity:0;transition:opacity .15s}
+.an-link:hover .an-go,.an-link:focus-visible .an-go{opacity:.85}
+@media(hover:none){.an-link .an-go{opacity:.45}}
+/* runway */
+.rw-main{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rw-big{font-size:2.2rem;font-weight:700;letter-spacing:-.04em;line-height:1}
+.rw-big span{font-family:'DM Sans',sans-serif;font-size:.82rem;font-weight:500;color:var(--text-muted);letter-spacing:0;margin-left:6px}
+.rw-lines{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:.78rem;color:#57534e}
+.rw-lines b{font-weight:600;color:#1c1917}
+.rw-note{font-size:.68rem;color:var(--text-muted)}
+.rw-ring{flex-shrink:0}
+.rw-ring-pct{font:600 15px 'DM Mono',monospace;fill:#1c1917}
+.rw-fund{font-size:.78rem;color:#57534e}
+.rw-split{display:flex;height:7px;border-radius:4px;overflow:hidden;background:#f4f3f0}
+.rw-split i{display:block;height:100%}
+.rw-split-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.68rem;color:var(--text-muted)}
+.rw-split-leg span{display:inline-flex;align-items:center;gap:5px}
+.rw-split-leg b{width:8px;height:8px;border-radius:2px;display:inline-block}
+.rw-split-leg em{font-style:normal;opacity:.8}
+.rw-trend{height:90px;position:relative}
+.an-classify{align-self:flex-start;font-size:.72rem;padding:2px 0}
+/* net worth composition */
+.cmp-top{display:flex;gap:14px;align-items:center}
+.cmp-donut{width:128px;height:128px;flex-shrink:0;position:relative}
+.cmp-list{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.cmp-row{display:flex;align-items:center;gap:7px;padding:4px 6px;margin:0 -6px;border:none;background:none;border-radius:6px;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.cmp-row:hover,.cmp-row:focus-visible{background:#f4f3f0;outline:none}
+.cmp-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.cmp-name{flex:1;min-width:0;font-size:.78rem;color:#57534e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-pct{font-size:.68rem;color:var(--text-muted)}
+.cmp-amt{font-size:.75rem;color:#1c1917}
+.cmp-bars{display:flex;flex-direction:column;gap:6px}
+.cmp-bar{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:.72rem;color:#57534e}
+.cmp-bar div{height:8px;border-radius:4px;background:#f4f3f0;overflow:hidden}
+.cmp-bar i{display:block;height:100%;border-radius:4px;opacity:.8}
+.cmp-bar b{font-weight:600;font-size:.75rem;color:#1c1917}
+.cmp-net{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding-top:10px;border-top:1px solid #f0eeec;font-size:.78rem;color:#57534e}
+.cmp-net b{font-size:1.05rem;font-weight:700}
+.cmp-chg{font-size:.7rem;color:var(--text-muted)}
+/* where income goes */
+.al-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.al-kpi{display:flex;flex-direction:column;gap:2px;min-width:0}
+.al-kpi .an-link{position:relative;flex-direction:column;align-items:flex-start;gap:2px;padding-right:16px}
+.al-kpi .an-link .an-go{position:absolute;top:4px;right:2px}
+.al-l{font-size:.66rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.al-kpi b{font-size:1.05rem;font-weight:600;color:#1c1917}
+.al-s{font-size:.68rem;color:var(--text-muted)}
+.al-chart{height:250px;position:relative}
+.al-chart .chart-empty{position:absolute;inset:0}
+.al-note{font-size:.68rem;color:var(--text-muted)}
+/* accounts in the payments panel */
+.an-acc-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;font-size:.82rem}
+.an-acc-row.alt{background:#f9f8f6}
+.an-acc-name{font-weight:500;color:#292524;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an-acc-sub{font-size:.7rem;color:var(--text-muted)}
+/* classify categories */
+.cc-class-list{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto}
+.cc-class-row{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:center;gap:10px}
+.cc-class-row label{font-size:.82rem;color:#292524;overflow:hidden;text-overflow:ellipsis}
+.cc-class-row select{padding:6px 9px;font-size:.78rem}
+.cc-guess{font-size:.62rem;color:var(--text-muted);background:#f4f3f0;padding:1px 6px;border-radius:99px;margin-left:4px}
+@media(max-width:600px){.cmp-top{flex-direction:column;align-items:stretch}.cmp-donut{margin:0 auto}.rw-big{font-size:1.9rem}.cc-class-row{grid-template-columns:minmax(0,1fr) 140px}}

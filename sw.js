@@ -1,4 +1,4 @@
-const CACHE_NAME='finance-tracker-v39';
+const CACHE_NAME='finance-tracker-v40';
 const APP_SHELL=[
   './',
   './index.html',
@@ -17,6 +17,8 @@ const APP_SHELL=[
   './js/views.js',
   './js/budget.js',
   './js/calculator.js',
+  './js/analytics-engine.js',
+  './js/analytics-tabs.js',
   './js/charts-analytics.js',
   './js/app.js',
   './js/tags.js',

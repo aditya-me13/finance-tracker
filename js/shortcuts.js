@@ -24,8 +24,12 @@ function isTypingContext(el){
 function anyModalOpen(){
   return document.querySelector('.mo:not(.hidden):not(#auth-gate)')!==null;
 }
+/* Esc closes the dialog on top: the one opened most recently (a confirmation over the transaction editor,
+   a date wheel over a form), not simply the last one in the page */
 function closeTopModal(){
-  const openModals=document.querySelectorAll('.mo:not(.hidden):not(#auth-gate)');
+  const isOpen=id=>{const m=document.getElementById(id);return m&&id!=='auth-gate'&&!m.classList.contains('hidden');};
+  for(let i=_modalReturnFocus.length-1;i>=0;i--){const id=_modalReturnFocus[i].id;if(isOpen(id)){closeModal(id);return true;}}
+  const openModals=document.querySelectorAll('.mo:not(.hidden):not(#auth-gate)'); // opened without openModal
   if(!openModals.length)return false;
   closeModal(openModals[openModals.length-1].id);
   return true;

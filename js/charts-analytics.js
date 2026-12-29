@@ -146,30 +146,34 @@ function renderAnalytics(){
   if(anDrillSpec)renderAnDrill(); // keep an open payments panel in step with the range / new data
 }
 
+/* Days in the analytics range (Avg Daily Spend divides by this) */
+const anRangeDays=()=>{const{from,to}=getRangeDates();return Math.max(1,Math.round((new Date(to)-new Date(from))/86400000)+1);};
 function renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,othersN,othersAmt){
-  const avgDay=(()=>{
-    if(!exps.length)return 0;
-    const{from,to}=getRangeDates();
-    const days=Math.max(1,Math.round((new Date(to)-new Date(from))/(86400000))+1);
-    return totalSpent/days;
-  })();
-  const bal=computeBal();
+  const avgDay=exps.length?totalSpent/anRangeDays():0;
+  // Each tile opens the payments panel with the transactions its figure is made of (see anDrillData),
+  // when there are any; the panel total equals the figure
+  const nReal=exps.filter(t=>realAmount(t)>0).length;
+  const nShare=exps.filter(t=>shareAmount(t)>0).length;
+  const nFront=exps.filter(t=>t.shared&&t.acType!=='shared'&&(Number(t.amount)||0)-shareAmount(t)>0).length;
+  const nOwed=exps.filter(t=>t.acType==='shared').length;
+  const pick=n=>kind=>n?{kind}:null; // no 'via': the panel title already names the tile
   const tiles=[
-    {label:'Actual Bank Spend',val:fmt(totalSpent),color:'#ef4444',sub:`${exps.length} transactions · real money out`},
-    {label:'Total Income',val:fmt(totalInc),color:'#166534',sub:`${incs.length} transactions`},
-    {label:'Net Surplus',val:fmt(surplus),color:surplus>=0?'#166534':'#ef4444',sub:surplus>=0?'Savings':'Deficit'},
-    {label:'Avg Daily Spend',val:fmt(avgDay),color:'#57534e',sub:'Over the period'},
-    {label:'True Personal Spend',val:fmt(trueSpent),color:'#7c3aed',sub:'Your share, incl. owed to roommates'},
-    {label:'Fronted for Roommates',val:fmt(frontedForOthers),color:'#1d4ed8',sub:'Paid by you, not yet settled'},
-    {label:'Owed via Splitwise',val:fmt(owedToOthers),color:'#d97706',sub:'Their spend — still your share'},
+    {label:'Actual Bank Spend',val:fmt(totalSpent),color:'#ef4444',sub:`${nReal} transactions · real money out`,pick:pick(nReal)('spend')},
+    {label:'Total Income',val:fmt(totalInc),color:'#166534',sub:`${incs.length} transactions`,pick:pick(incs.length)('income')},
+    {label:'Net Surplus',val:fmt(surplus),color:surplus>=0?'#166534':'#ef4444',sub:surplus>=0?'Savings':'Deficit',pick:pick(nReal+incs.length)('surplus')},
+    {label:'Avg Daily Spend',val:fmt(avgDay),color:'#57534e',sub:'Over the period',pick:pick(nReal)('avgDay')},
+    {label:'True Personal Spend',val:fmt(trueSpent),color:'#7c3aed',sub:'Your share, incl. owed to roommates',pick:pick(nShare)('share')},
+    {label:'Fronted for Roommates',val:fmt(frontedForOthers),color:'#1d4ed8',sub:'Paid by you, not yet settled',pick:pick(nFront)('fronted')},
+    {label:'Owed via Splitwise',val:fmt(owedToOthers),color:'#d97706',sub:'Their spend — still your share',pick:pick(nOwed)('owed')},
   ];
   // Gifts, family tickets etc.: left out of every figure above. Shown only when the range has some; click to list them
   if(othersN)tiles.push({label:'Paid for Others',val:fmt(othersAmt),color:'#c2410c',sub:`${othersN} payment${othersN===1?'':'s'} · not counted above`,
-    pick:{kind:'others',via:'Paid for others'}});
+    pick:{kind:'others'}});
   const wrap=document.getElementById('an-stat-tiles');
+  const go='<svg class="tile-go" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M8 7h9v9"/></svg>';
   wrap.innerHTML=tiles.map(({label,val,color,sub,pick},i)=>`
-    <div class="stat-tile${pick?' an-pick':''}"${pick?` data-i="${i}" role="button" tabindex="0" title="Show these payments"`:''}>
-      <div class="slabel">${label}</div>
+    <div class="stat-tile${pick?' an-pick':''}"${pick?` data-i="${i}" role="button" tabindex="0" title="Show the payments behind this figure" aria-label="${label}: ${val}. Show the payments"`:''}>
+      ${pick?go:''}<div class="slabel">${label}</div>
       <div class="val" style="color:${color}">${val}</div>
       <div class="delta" style="color:var(--text-muted)">${sub}</div>
     </div>`).join('');
@@ -336,37 +340,52 @@ function renderTopCategories(exps){
   anBindPickList(wrap,i=>openAnDrill({kind:'expCat',cat:sorted[i][0],via:'Top categories'}));
 }
 
+/* What the holdings were worth at the end of a past month, at cost: the money put into holdings that
+   still exist, less the cost of the units sold by then. Older holdings without a buy entry count their
+   own cost from their date. Past prices aren't stored, so past months can't use market prices. */
+function holdingsCostAt(upto){
+  const hs=new Map(state.investments.holdings.map(h=>[h.id,h])),withBuy=new Set();
+  state.transactions.forEach(t=>{if(t.type==='invest'&&hs.has(t.holdingId))withBuy.add(t.holdingId);});
+  let v=0;
+  state.transactions.forEach(t=>{
+    if(t.date>upto||!withBuy.has(t.holdingId))return;
+    if(t.type==='invest')v+=Number(t.amount)||0;
+    else if(t.type==='divest')v-=typeof t.costBasis==='number'?t.costBasis:(Number(t.units)||0)*(Number(hs.get(t.holdingId).buyPrice)||0);
+  });
+  state.investments.holdings.forEach(h=>{if(!withBuy.has(h.id)&&h.date&&h.date<=upto)v+=holdMetrics(h).invested;});
+  return Math.max(0,v);
+}
+/* Net worth at the end of each month cycle: the sidebar's Net Worth sum, i.e. liquid cash (bank + cash
+   − card dues) + investment-account cash + holdings + Provident Fund. The current month (and any later
+   one) values holdings at today's prices, so its point equals the sidebar; earlier months value them at
+   what was paid. */
 function renderNetWorthChart(){
-  const allMKs=new Set([curMK()]);
+  const cur=curMK();
+  const allMKs=new Set([cur]);
   state.transactions.forEach(t=>allMKs.add(mkOf(t.date)));
   const months=Array.from(allMKs).sort();
   const empty=document.getElementById('an-nw-empty');
   if(months.length<1){empty.classList.remove('hidden');destroyChart('nw');return;}
   empty.classList.add('hidden');
-  const nwData=months.map(mk=>{
-    const endDate=mkRange(mk).to;
-    const bk={};state.banks.forEach(b=>bk[b.id]=Number(b.startBalance)||0);
-    let ca=Number(state.cash.startBalance)||0;
-    const cd={};state.cards.forEach(c=>cd[c.id]=Number(c.startDue)||0);
-    state.transactions.filter(t=>t.date<=endDate).forEach(t=>{
-      const a=Number(t.amount)||0;
-      if(t.type==='expense'){if(t.acType==='bank'&&bk[t.acId]!==undefined)bk[t.acId]-=a;else if(t.acType==='cash')ca-=a;else if(t.acType==='cc'&&cd[t.acId]!==undefined)cd[t.acId]+=a;}
-      else if(t.type==='income'){if(t.destType==='bank'&&bk[t.destId]!==undefined)bk[t.destId]+=a;else if(t.destType==='cash')ca+=a;else if(t.destType==='cc'&&cd[t.destId]!==undefined)cd[t.destId]-=a;}
-      else if(t.type==='transfer'){
-        const mv=(key,sign)=>{if(!key)return;if(key==='cash'){ca+=sign*a;return;}const[k,id]=key.split(':');if(k==='bank'&&bk[id]!==undefined)bk[id]+=sign*a;else if(k==='cc'&&cd[id]!==undefined)cd[id]-=sign*a;};
-        mv(t.fromKey,-1);mv(t.toKey,+1);
-      }
-      else if(t.type==='invest'){
-        if(t.sourceKey){const[k,id]=t.sourceKey.split(':');if(k==='bank'&&bk[id]!==undefined)bk[id]-=a;}
-      }
-      else if(t.type==='divest'||t.type==='epfw'){
-        if(t.destKey==='cash')ca+=a;else if(t.destKey){const[k,id]=t.destKey.split(':');if(k==='bank'&&bk[id]!==undefined)bk[id]+=a;}
-      }
-    });
-    return state.banks.filter(b=>b.includeInNetWorth!==false).reduce((s,b)=>s+(bk[b.id]||0),0)+ca-Object.values(cd).reduce((s,v)=>s+v,0);
+  const parts=months.map(mk=>{
+    const end=mkRange(mk).to,market=mk>=cur;
+    const b=mk===cur?computeBal():computeBal(end);
+    const hold=market?b.totHoldingsValue:holdingsCostAt(end);
+    const inv=b.totInvCash+hold;
+    return{liquid:b.liquid,inv,epf:b.totEPF,market,total:b.liquid+inv+b.totEPF};
   });
+  const nwData=parts.map(p=>p.total);
   const shortLbl=mkShortLabel;
   const colors=nwData.map(v=>v>=0?'rgba(34,197,94,.7)':'rgba(239,68,68,.7)');
+  // ₹ axis in Indian units (₹950, ₹45k, ₹3.2L, ₹1.5Cr), one unit for the whole axis, with just enough
+  // decimals that neighbouring ticks differ (₹2.6L, ₹2.61L, ₹2.62L for a narrow range)
+  const axis=(v,i,ticks)=>{
+    if(!v)return'₹0';
+    const max=Math.max(...ticks.map(t=>Math.abs(t.value))),[unit,suf]=max>=1e7?[1e7,'Cr']:max>=1e5?[1e5,'L']:max>=1e3?[1e3,'k']:[1,''];
+    const step=ticks.length>1?Math.abs(ticks[1].value-ticks[0].value)/unit:1;
+    let d=0;while(d<3&&Math.abs(Math.round(step*10**d)-step*10**d)>1e-6)d++;
+    return`${v<0?'−':''}₹${Number((Math.abs(v)/unit).toFixed(d))}${suf}`;
+  };
   destroyChart('nw');
   CH.nw=new Chart(document.getElementById('an-networth').getContext('2d'),{
     type:'line',
@@ -374,9 +393,11 @@ function renderNetWorthChart(){
       {label:'Net Worth',data:nwData,borderColor:'#1c1917',borderWidth:2,pointBackgroundColor:colors,pointRadius:4,fill:true,backgroundColor:'rgba(28,25,23,.05)',tension:.3},
     ]},
     options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`Net Worth: ${fmt(c.raw)}`}}},
+      plugins:{legend:{display:false},tooltip:{callbacks:{
+        label:c=>`Net Worth: ${fmt(c.raw)}`,
+        afterLabel:c=>{const p=parts[c.dataIndex];return[`Liquid cash: ${fmt(p.liquid)}`,`Investments: ${fmt(p.inv)}${p.market?'':' (at cost)'}`,...(p.epf?[`Provident Fund: ${fmt(p.epf)}`]:[])];}}}},
       scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
-        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}}
+        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:axis}}}}
   });
 }
 
@@ -430,6 +451,26 @@ const anRangeLabel=(from,to)=>from===to?fmtDMY(from):`${fmtDMY(from)} – ${fmtD
 function anDrillData(sp){
   const{from,to}=getRangeDates();
   const exp=isSpend;
+  const spends=()=>aTxnsInRange(from,to).filter(isSpend),incomes=()=>aTxnsInRange(from,to).filter(t=>t.type==='income'&&!t.splitSettle);
+  const range=anRangeLabel(from,to),income=t=>Number(t.amount)||0;
+  // The stat tiles: same filters and amounts as renderAnalytics / renderStatTiles
+  if(sp.kind==='spend')return{title:'Actual bank spend',sub:range,amt:realAmount,basis:'real money out',
+    txns:spends().filter(t=>realAmount(t)>0)};
+  if(sp.kind==='avgDay'){
+    const tx=spends().filter(t=>realAmount(t)>0),days=anRangeDays(),tot=tx.reduce((s,t)=>s+realAmount(t),0);
+    return{title:'Average daily spend',sub:range,amt:realAmount,basis:`real money out · ${fmt(tot/days)} a day over ${days} day${days===1?'':'s'}`,txns:tx};
+  }
+  if(sp.kind==='income')return{title:'Total income',sub:range,amt:income,basis:'amount received',txns:incomes()};
+  if(sp.kind==='surplus')return{title:'Net surplus',sub:range,amt:t=>t.type==='income'?income(t):-realAmount(t),basis:'income − real money out',
+    txns:incomes().concat(spends().filter(t=>realAmount(t)>0))};
+  if(sp.kind==='share')return{title:'True personal spend',sub:range,amt:shareAmount,basis:'your share',
+    txns:spends().filter(t=>shareAmount(t)>0)};
+  if(sp.kind==='fronted'){
+    const fr=t=>Math.max(0,(Number(t.amount)||0)-shareAmount(t));
+    return{title:'Fronted for roommates',sub:range,amt:fr,basis:'the bill minus your share',txns:spends().filter(t=>t.shared&&t.acType!=='shared'&&fr(t)>0)};
+  }
+  if(sp.kind==='owed')return{title:'Owed via Splitwise',sub:range,amt:shareAmount,basis:'your share of bills others paid',
+    txns:spends().filter(t=>t.acType==='shared')};
   if(sp.kind==='others')return{title:'Paid for others',sub:anRangeLabel(from,to),amt:realAmount,basis:'full amount paid · not counted as your spending',
     txns:aTxnsInRange(from,to).filter(isForOthers)};
   if(sp.kind==='expCat')return{title:sp.cat,sub:anRangeLabel(from,to),amt:shareAmount,basis:'your share',

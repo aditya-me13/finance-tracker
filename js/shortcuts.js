@@ -13,7 +13,7 @@ const SHORTCUTS=[
   {group:'View',items:[
     [['S'],'Show / hide sidebar',`also ${SC_MOD}+B`],[['D'],'Dark / light mode'],[['C'],'Calculator'],[['R'],'Refresh prices','Investments']]},
   {group:'Anywhere',items:[
-    [['?'],'Keyboard shortcuts'],[['Esc'],'Close a dialog or panel'],[[`${SC_MOD}+Z`],'Undo the last change']]},
+    [[`${SC_MOD}+K`],'Search pages, actions, entries','the command palette'],[['?'],'Keyboard shortcuts'],[['Esc'],'Close a dialog or panel'],[[`${SC_MOD}+Z`],'Undo the last change']]},
 ];
 
 function isTypingContext(el){
@@ -24,8 +24,12 @@ function isTypingContext(el){
 function anyModalOpen(){
   return document.querySelector('.mo:not(.hidden):not(#auth-gate)')!==null;
 }
+/* Esc closes the dialog on top: the one opened most recently (a confirmation over the transaction editor,
+   a date wheel over a form), not simply the last one in the page */
 function closeTopModal(){
-  const openModals=document.querySelectorAll('.mo:not(.hidden):not(#auth-gate)');
+  const isOpen=id=>{const m=document.getElementById(id);return m&&id!=='auth-gate'&&!m.classList.contains('hidden');};
+  for(let i=_modalReturnFocus.length-1;i>=0;i--){const id=_modalReturnFocus[i].id;if(isOpen(id)){closeModal(id);return true;}}
+  const openModals=document.querySelectorAll('.mo:not(.hidden):not(#auth-gate)'); // opened without openModal
   if(!openModals.length)return false;
   closeModal(openModals[openModals.length-1].id);
   return true;
@@ -77,6 +81,15 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(closeTopModal()||(typeof closeAnDrill==='function'&&closeAnDrill()))e.preventDefault();
     return;
+  }
+  // Ctrl/Cmd+K: the command palette, from anywhere (also while typing); again closes it
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==='k'||e.key==='K')){
+    if(scSignedOut()||typeof openCmd!=='function')return;
+    e.preventDefault();if(e.repeat)return;
+    const m=document.getElementById('modal-cmd');
+    if(m&&!m.classList.contains('hidden')){closeModal('modal-cmd');return;}
+    if(anyModalOpen())return;
+    openCmd();return;
   }
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==='b'||e.key==='B')){
     if(scSignedOut()||anyModalOpen())return;

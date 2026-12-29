@@ -30,7 +30,7 @@
       <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#fff" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01M4 19h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
     </span>
     <span style="font-weight:600;font-size:.875rem">Finance Tracker</span>
-    <span id="app-semver" style="font-size:.68rem;font-weight:500;color:var(--text-muted);margin-left:2px" title="App version">v3.24.0</span>
+    <span id="app-semver" style="font-size:.68rem;font-weight:500;color:var(--text-muted);margin-left:2px" title="App version">v3.26.1</span>
     <svg class="brand-chev" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M9 4v16"/></svg>
   </button>
   <nav class="nav-tabs" aria-label="Main">
@@ -39,6 +39,10 @@
     <button class="nav-tab" id="nav-analytics" onclick="switchView('analytics')" title="Analytics (3)" aria-keyshortcuts="3">Analytics</button>
   </nav>
   <div style="display:flex;align-items:center;gap:8px">
+    <button type="button" class="cmd-btn" id="cmd-btn" onclick="openCmd()" aria-label="Search pages, actions and transactions" aria-keyshortcuts="Control+K Meta+K" title="Search pages, actions and transactions">
+      <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+      <span class="cmd-btn-l">Search</span><kbd class="cmd-btn-k">Ctrl K</kbd>
+    </button>
     <button id="theme-toggle" class="theme-btn" style="width:30px;height:30px" onclick="toggleTheme()" title="Toggle dark mode (D)" data-tip="Dark mode" aria-label="Toggle dark mode" aria-keyshortcuts="D">
       <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path id="theme-icon" stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.36 6.36l-.7-.7M6.34 6.34l-.7-.7m12.02 0l-.7.7M6.34 17.66l-.7.7M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
     </button>
@@ -738,7 +742,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem" id="modal-ac-title">Add Account</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-ac\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-ac')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="ac-type"/>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -812,7 +816,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem" id="modal-inv-acc-title">Add Investment Account</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-inv-acc\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-inv-acc')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="inv-acc-id"/>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -837,7 +841,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem" id="modal-inv-hold-title">Add Holding</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-inv-hold\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-inv-hold')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="inv-hold-id"/>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -939,6 +943,19 @@
 </div>
 
 <!-- MODAL: Classify expense categories (Analytics) -->
+<!-- Command palette (js/palette.js) -->
+<div id="modal-cmd" class="mo mo-top hidden" aria-label="Search pages, actions and transactions" onclick="if(event.target.id==='modal-cmd')closeModal('modal-cmd')">
+  <div class="mb cmd-box">
+    <div class="cmd-in">
+      <svg width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+      <input id="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search pages, actions and transactions…" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" aria-label="Search pages, actions and transactions"/>
+      <kbd>Esc</kbd>
+    </div>
+    <div id="cmd-list" class="cmd-list" role="listbox" aria-label="Results"></div>
+    <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Type an amount or a word to find entries</span></div>
+  </div>
+</div>
+
 <!-- MODAL: Keyboard shortcuts (list built from SHORTCUTS in js/shortcuts.js) -->
 <div id="modal-shortcuts" class="mo hidden" onclick="if(event.target.id==='modal-shortcuts')closeModal('modal-shortcuts')">
   <div class="mb" style="max-width:600px">
@@ -973,7 +990,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Sell Holding</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-inv-sell\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-inv-sell')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="inv-sell-hold-id"/>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -1008,7 +1025,7 @@
   <div class="mb wide">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Budget Configuration</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-bud\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-bud')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <div style="margin-bottom:14px">
       <label for="inp-bud" class="slabel" style="margin-bottom:6px">Overall Monthly Budget</label>
@@ -1035,7 +1052,7 @@
   <div class="mb" style="max-width:320px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem" id="cat-title">Add Category</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-cat\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-cat')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="cat-ctx"/>
     <div class="fw"><input id="inp-cat" aria-label="Category name" class="fi" type="text" placeholder="Category name" onkeydown="if(event.key==='Enter')saveCategory()"/></div>
@@ -1101,7 +1118,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Settle Up</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-settle\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-settle')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <div id="settle-summary" style="margin-bottom:14px;padding:12px;background:#faf9f7;border-radius:9px;border:1px solid #f0eeec"></div>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -1114,8 +1131,9 @@
     </div>
     <div style="display:flex;gap:8px;margin-top:16px">
       <button class="btn-g" style="flex:1" onclick="closeModal('modal-settle')">Cancel</button>
-      <button class="btn-p" style="flex:1;background:#166534" onclick="confirmSettle()">Confirm Settlement</button>
+      <button class="btn-p" style="flex:1;background:#166534" id="settle-ok-btn" aria-describedby="settle-hold-hint">Hold to settle up</button>
     </div>
+    <p id="settle-hold-hint" class="hold-hint">Press and hold the button (or hold Enter): settling can't be undone.</p>
   </div>
 </div>
 
@@ -1124,7 +1142,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Record Split Payment</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-splitpay\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-splitpay')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <div style="display:flex;flex-direction:column;gap:11px">
       <div id="sp-net" style="padding:10px 12px;background:#faf9f7;border-radius:9px;border:1px solid #f0eeec;font-size:.82rem"></div>
@@ -1183,7 +1201,7 @@
   <div class="mb wide">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Manage Recurring</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-recurring\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-recurring')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <p style="font-size:.78rem;color:var(--text-muted);margin-bottom:10px">New rules are created from the Expense/Income form via "Repeat this automatically".</p>
     <div id="recurring-list" style="display:flex;flex-direction:column;gap:2px;max-height:400px;overflow-y:auto"></div>
@@ -1231,7 +1249,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem" id="modal-loan-title">Add Loan / EMI</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-loan\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-loan')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="loan-id"/>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -1268,7 +1286,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Record EMI Payment</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-emi-pay\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-emi-pay')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="emi-loan-id"/>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -1404,7 +1422,7 @@
   <div class="mb" style="max-width:360px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Bulk Recategorize</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-bulk-recat\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-bulk-recat')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <div id="bulk-recat-body"></div>
     <div style="display:flex;gap:8px;margin-top:16px">
@@ -1419,7 +1437,7 @@
   <div class="mb" style="max-width:360px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem">Bulk Tag</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-bulk-tag\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-bulk-tag')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <div class="tg" style="margin-bottom:11px">
       <button type="button" class="tp active" id="bulk-tag-add-btn" onclick="setBulkTagMode('add')">Add Tag</button>
@@ -1444,7 +1462,7 @@
   <div class="mb">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
       <h3 style="font-weight:600;font-size:.93rem" id="et-title">Edit Transaction</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-txn-edit\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-txn-edit')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <input type="hidden" id="et-id"/>
     <div style="display:flex;flex-direction:column;gap:11px">
@@ -1485,7 +1503,7 @@
   <div class="mb" style="max-width:310px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
       <h3 style="font-weight:600;font-size:.93rem">Select Date</h3>
-      <button class="btn-i" onclick="closeModal(\'modal-datewheel\')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      <button class="btn-i" onclick="closeModal('modal-datewheel')" aria-label="Close"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
     </div>
     <div class="dw-head">
       <button type="button" class="btn-i dw-step" onclick="shiftWeek(-1)" aria-label="Previous week" title="Previous week ( [ )"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
@@ -1541,6 +1559,7 @@
 <script src="js/sync.js"></script>
 <script src="js/state.js"></script>
 <script src="js/helpers.js"></script>
+<script src="js/motion.js"></script>
 <script src="js/undo.js"></script>
 <script src="js/market-days.js"></script>
 <script src="js/ui-common.js"></script>
@@ -1561,6 +1580,7 @@
 <script src="js/charts-analytics.js"></script>
 <script src="js/app.js"></script>
 <script src="js/shortcuts.js"></script>
+<script src="js/palette.js"></script>
 <script src="js/swipe.js"></script>
 </body>
 </html>

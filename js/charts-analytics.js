@@ -135,21 +135,29 @@ function renderAnalytics(){
   const owedToOthers=exps.filter(t=>t.acType==='shared').reduce((s,t)=>s+shareAmount(t),0);
 
   renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,others.length,othersAmt);
-  renderAnalyticsOverview();
-  renderAnalyticsSpending();
-  renderAnalyticsAccounts();
-  renderAnalyticsWealth();
-  renderBvaChart(exps,from,to);
-  renderAnExpDonut(exps);
-  renderAnIncDonut(incs);
-  renderCashflowChart(from,to,surplus);
-  renderHistChart();
-  renderTrendChart(exps,from,to);
-  renderTopCategories(exps);
-  renderNetWorthChart();
-  renderSavingsRate();
+  // Only the open tab is drawn now; the others are marked and drawn when you open them (setAnTab)
+  AN_TABS.forEach(t=>_anDirty.add(t));
+  renderAnTab(anTab,true);
   applyAnTab();
   if(anDrillSpec)renderAnDrill(); // keep an open payments panel in step with the range / new data
+}
+/* Tabs still to draw since the last renderAnalytics (its range or data changed) */
+const _anDirty=new Set();
+function renderAnTab(tab,fresh){
+  if(!_anDirty.has(tab))return false;
+  _anDirty.delete(tab);
+  if(!fresh)aeReset(); // drawn after the rest: calculate from the data as it is now
+  const{from,to}=getRangeDates(),all=aTxnsInRange(from,to);
+  const exps=all.filter(isSpend),incs=all.filter(t=>t.type==='income'&&!t.splitSettle);
+  if(tab==='overview'){renderAnalyticsOverview();renderNetWorthChart();renderSavingsRate();}
+  else if(tab==='spending'){renderAnalyticsSpending();renderBvaChart(exps,from,to);renderTrendChart(exps,from,to);renderTopCategories(exps);renderHistChart();}
+  else if(tab==='cashflow'){
+    renderAnalyticsCashflow();renderAnExpDonut(exps);renderAnIncDonut(incs);
+    renderCashflowChart(from,to,incs.reduce((s,t)=>s+Number(t.amount),0)-exps.reduce((s,t)=>s+realAmount(t),0));
+  }
+  else if(tab==='accounts')renderAnalyticsAccounts();
+  else if(tab==='wealth')renderAnalyticsWealth();
+  return true;
 }
 
 /* Days in the analytics range (Avg Daily Spend divides by this) */

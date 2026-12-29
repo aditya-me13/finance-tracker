@@ -29,7 +29,7 @@ function renderBudget(){
   const pl=document.getElementById('b-period');if(pl)pl.textContent=per.label;
   const bs=document.getElementById('b-src');if(bs)bs.innerHTML=calcSrcBtn("showCalcInLog(null)",'the monthly budget total');
   const cbs=document.getElementById('cat-bud-src');if(cbs)cbs.textContent=per.label;
-  document.getElementById('b-spent').textContent=fmt(spent);
+  countTo(document.getElementById('b-spent'),'b-spent',spent); // rolls to the new figure after a change (exact)
   document.getElementById('b-spent').style.color=over?'#ef4444':warn?'#d97706':'';
   document.getElementById('b-label').textContent=`Overall: ${fmt(bud)}`+(per.isFY?` (${fmt(Number(state.monthlyBudget)||0)} × ${per.months})`:'');
   document.getElementById('b-pct').textContent=`${pct.toFixed(0)}%`;
@@ -48,15 +48,15 @@ function renderBudget(){
     const cw=catBud>0&&catSpent>=catBud*.8,co=catBud>0&&catSpent>=catBud;
     const ci=state.categories.expense.indexOf(cat),col=cpal(ci>=0?ci:0);
     const tone=co?'#dc2626':cw?'#b45309':'#78716c',left=catBud-catSpent;
-    // rounded figures that still add up (₹378 of ₹3,000 → ₹2,622 left), and never "100%" while under budget
-    const leftR=Math.round(catBud)-Math.round(catSpent),pctR=co?Math.round(ratio*100):Math.min(99,Math.round(ratio*100));
+    // never "100%" while still under budget
+    const pctR=co?Math.round(ratio*100):Math.min(99,Math.round(ratio*100));
     // Over budget, the bar spans what was spent: the budget is a marked share of it and the part past
     // the budget is striped, so 250% looks like 250% instead of a full bar like 101%
     const mark=co&&catSpent>0?catBud/catSpent*100:100;
     const bar=co
       ?`<i class="cb-fill po" style="width:${mark.toFixed(2)}%"></i><i class="cb-past" style="left:${mark.toFixed(2)}%"></i><b class="cb-mark" style="left:${mark.toFixed(2)}%"></b>`
       :`<i class="cb-fill ${cw?'pw':'ps'}" style="width:${Math.min(ratio*100,100).toFixed(2)}%"></i>`;
-    const card=document.createElement('div');card.className='cat-bud-card'+(co?' over':cw?' warn':'');
+    const card=document.createElement('div');card.className='cat-bud-card'+(co?' over':cw?' warn':'');card.dataset.cat=cat;
     card.innerHTML=`
       <div class="cb-top">
         <span class="cb-dot" style="background:${col.fg}"></span>
@@ -65,11 +65,12 @@ function renderBudget(){
         <span class="cat-src"></span>
       </div>
       <div class="cb-bar" role="img" aria-label="${esc(cat)}: ${fmt(catSpent)} of ${fmt(catBud)}${co?', over budget':''}">${bar}</div>
-      <div class="cb-foot"><span>${anINR(catSpent)} of ${anINR(catBud)}</span><span style="color:${tone}"><span class="num" title="${anExact(Math.abs(left))}">${anINRs(Math.abs(leftR))}</span> ${left<-0.004?'over':'left'}</span></div>`;
+      <div class="cb-foot"><span><span class="num">${fmt(catSpent)}</span> of <span class="num">${fmt(catBud)}</span></span><span style="color:${tone}"><span class="num">${fmt(Math.abs(left))}</span> ${left<-0.004?'over':'left'}</span></div>`;
     // Category names are user text: pass via a closure, not inline onclick
     const src=card.querySelector('.cat-src');src.innerHTML=calcSrcBtn('',cat+' spend');
     src.firstElementChild.onclick=()=>showCalcInLog([cat]);
     catList.appendChild(card);
+    card.querySelectorAll('.cb-bar>i,.cb-bar>b').forEach(el=>barFrom(el,`cb|${cat}|${el.classList[0]}`)); // grows from its last size
   });
 }
 

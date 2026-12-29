@@ -7,6 +7,7 @@ function setAnTab(t){
   if(!AN_TABS.includes(t))return;
   anTab=t;
   try{localStorage.setItem('ft-an-tab',t);}catch(e){}
+  if(typeof renderAnTab==='function')renderAnTab(t); // tabs are drawn when first opened (js/charts-analytics.js)
   applyAnTab();
 }
 function applyAnTab(){
@@ -33,24 +34,8 @@ function anTabKey(e){
    Indian digit grouping everywhere (₹12,34,567). Figures on the page are rounded: whole rupees (anINR), or
    short Indian units where space is tight or a round figure says enough (anK: ₹950 · ₹4.5K · ₹61K · ₹4.35L
    · ₹1.2Cr). Hovering shows the exact amount. Chart tooltips and the payments panel show exact amounts. */
-const anNumIN=(n,d=0)=>Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
-const anCount=n=>anNumIN(n);
-const anExact=v=>{const n=Number(v)||0;return`${n<-0.004?'−':''}${fmt(Math.abs(n))}`;};
-const anINRs=v=>{const n=Math.round(Number(v)||0);return`${n<0?'−':''}₹${anNumIN(Math.abs(n))}`;};
-function anKs(v){
-  const n=Number(v)||0,a=Math.abs(n),s=n<0&&a>=0.5?'−':'';
-  const units=[[1e7,'Cr'],[1e5,'L'],[1e3,'K']];
-  let i=units.findIndex(([u])=>a>=u);
-  if(i<0)return Math.round(a)>=1000?`${s}₹1K`:`${s}₹${Math.round(a)}`;
-  for(;;){
-    const[u,suf]=units[i],x=a/u,d=suf==='K'?(x<10?1:0):(x<10?2:x<100?1:0),r=Math.round(a*10**d/u)/10**d; // half up (toFixed turns 1.95 into 1.9)
-    if(i>0&&r*u>=units[i-1][0]){i--;continue;} // ₹99,990 → ₹1L, not ₹100K
-    return`${s}₹${r.toLocaleString('en-IN',{maximumFractionDigits:d})}${suf}`;
-  }
-}
-const anTitleAttr=v=>Math.abs(Math.round(Number(v)||0)-(Number(v)||0))>0.004?` title="${anExact(v)}"`:'';
-const anINR=v=>`<span class="num"${anTitleAttr(v)}>${anINRs(v)}</span>`;
-const anK=v=>`<span class="num" title="${anExact(v)}">${anKs(v)}</span>`;
+// the helpers live in js/helpers.js (used app-wide); these names are what the analytics cards use
+const anNumIN=fmtN,anCount=n=>fmtN(n),anExact=fmtX,anINRs=fmtR,anKs=fmtK,anINR=inrR,anK=inrK;
 const anPct=(v,d=0)=>v===null||v===undefined||!isFinite(v)?'—':`${(v*100).toFixed(d)}%`;
 
 /* ── One look for every card and chart ── */
@@ -435,9 +420,11 @@ function renderCommitCard(){
 }
 
 /* ════ Cash Flow + Accounts ════ */
-function renderAnalyticsAccounts(){
+function renderAnalyticsCashflow(){
   renderBurnCard();
   renderCatBudgetCard();
+}
+function renderAnalyticsAccounts(){
   renderBanksCard();
   renderCardsCard();
   renderRoommatesCard();

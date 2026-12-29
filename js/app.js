@@ -80,7 +80,7 @@ function setSidebarCollapsed(collapsed,save=true){
   const sb=document.getElementById('sidebar');sb.inert=collapsed; // hidden sidebar is skipped by Tab and screen readers
   const b=document.getElementById('sb-toggle');
   b.setAttribute('aria-expanded',String(!collapsed));
-  b.title=(collapsed?'Show':'Hide')+' sidebar (Ctrl+B)';
+  b.title=(collapsed?'Show':'Hide')+' sidebar (S)';
   if(save)try{localStorage.setItem('ft-sb-collapsed',collapsed?'1':'0');}catch(e){}
 }
 function toggleSidebar(){setSidebarCollapsed(!_shell().classList.contains('sb-collapsed'));}

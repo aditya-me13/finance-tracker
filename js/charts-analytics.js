@@ -48,7 +48,7 @@ function buildDonut(key,canvasId,legId,labels,data,bgs,fgs,emptyMsg,onPick){
   CH[key]=new Chart(document.getElementById(canvasId).getContext('2d'),{
     type:'doughnut',
     data:{labels,datasets:[{data:empty?[1]:data,backgroundColor:empty?['#f4f3f0']:bgs,borderColor:empty?['#e7e5e4']:fgs,borderWidth:2,hoverOffset:4}]},
-    options:anClickable({cutout:'67%',plugins:{legend:{display:false},tooltip:{enabled:!empty,callbacks:{label:c=>' '+fmt(c.raw)}}},responsive:true,maintainAspectRatio:true},empty?null:onPick)
+    options:anClickable({cutout:'67%',animation:false,plugins:{legend:{display:false},tooltip:{enabled:!empty,callbacks:{label:c=>' '+fmt(c.raw)}}},responsive:true,maintainAspectRatio:true},empty?null:onPick)
   });
   if(onPick&&!empty)anBindPickList(leg,i=>onPick(i,0));
 }
@@ -136,6 +136,9 @@ function renderAnalytics(){
 
   renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,others.length,othersAmt);
   renderAnalyticsOverview();
+  renderAnalyticsSpending();
+  renderAnalyticsAccounts();
+  renderAnalyticsWealth();
   renderBvaChart(exps,from,to);
   renderAnExpDonut(exps);
   renderAnIncDonut(incs);
@@ -160,24 +163,25 @@ function renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,fronted
   const nFront=exps.filter(t=>t.shared&&t.acType!=='shared'&&(Number(t.amount)||0)-shareAmount(t)>0).length;
   const nOwed=exps.filter(t=>t.acType==='shared').length;
   const pick=n=>kind=>n?{kind}:null; // no 'via': the panel title already names the tile
+  // one ink colour for every figure; only the signed one (surplus) turns green / red
   const tiles=[
-    {label:'Actual Bank Spend',val:fmt(totalSpent),color:'#ef4444',sub:`${nReal} transactions · real money out`,pick:pick(nReal)('spend')},
-    {label:'Total Income',val:fmt(totalInc),color:'#166534',sub:`${incs.length} transactions`,pick:pick(incs.length)('income')},
-    {label:'Net Surplus',val:fmt(surplus),color:surplus>=0?'#166534':'#ef4444',sub:surplus>=0?'Savings':'Deficit',pick:pick(nReal+incs.length)('surplus')},
-    {label:'Avg Daily Spend',val:fmt(avgDay),color:'#57534e',sub:'Over the period',pick:pick(nReal)('avgDay')},
-    {label:'True Personal Spend',val:fmt(trueSpent),color:'#7c3aed',sub:'Your share, incl. owed to roommates',pick:pick(nShare)('share')},
-    {label:'Fronted for Roommates',val:fmt(frontedForOthers),color:'#1d4ed8',sub:'Paid by you, not yet settled',pick:pick(nFront)('fronted')},
-    {label:'Owed via Splitwise',val:fmt(owedToOthers),color:'#d97706',sub:'Their spend — still your share',pick:pick(nOwed)('owed')},
+    {label:'Actual Bank Spend',v:totalSpent,sub:`${anCount(nReal)} transaction${nReal===1?'':'s'} · real money out`,pick:pick(nReal)('spend')},
+    {label:'Total Income',v:totalInc,sub:`${anCount(incs.length)} transaction${incs.length===1?'':'s'}`,pick:pick(incs.length)('income')},
+    {label:'Net Surplus',v:surplus,color:surplus>=0?AN_GOOD:AN_BAD,sub:surplus>=0?'Savings':'Deficit',pick:pick(nReal+incs.length)('surplus')},
+    {label:'Avg Daily Spend',v:avgDay,sub:'Over the period',pick:pick(nReal)('avgDay')},
+    {label:'True Personal Spend',v:trueSpent,sub:'Your share, incl. owed to roommates',pick:pick(nShare)('share')},
+    {label:'Fronted for Roommates',v:frontedForOthers,sub:'Their part of bills you paid',pick:pick(nFront)('fronted')},
+    {label:'Owed via Splitwise',v:owedToOthers,sub:'Your share of bills they paid',pick:pick(nOwed)('owed')},
   ];
   // Gifts, family tickets etc.: left out of every figure above. Shown only when the range has some; click to list them
-  if(othersN)tiles.push({label:'Paid for Others',val:fmt(othersAmt),color:'#c2410c',sub:`${othersN} payment${othersN===1?'':'s'} · not counted above`,
+  if(othersN)tiles.push({label:'Paid for Others',v:othersAmt,sub:`${anCount(othersN)} payment${othersN===1?'':'s'} · not counted above`,
     pick:{kind:'others'}});
   const wrap=document.getElementById('an-stat-tiles');
   const go='<svg class="tile-go" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M8 7h9v9"/></svg>';
-  wrap.innerHTML=tiles.map(({label,val,color,sub,pick},i)=>`
-    <div class="stat-tile${pick?' an-pick':''}"${pick?` data-i="${i}" role="button" tabindex="0" title="Show the payments behind this figure" aria-label="${label}: ${val}. Show the payments"`:''}>
+  wrap.innerHTML=tiles.map(({label,v,color,sub,pick},i)=>`
+    <div class="stat-tile${pick?' an-pick':''}"${pick?` data-i="${i}" role="button" tabindex="0" title="Show the payments behind this figure" aria-label="${label}: ${anExact(v)}. Show the payments"`:''}>
       ${pick?go:''}<div class="slabel">${label}</div>
-      <div class="val" style="color:${color}">${val}</div>
+      <div class="val" style="color:${color||AN_INK}" title="${anExact(v)}">${anINRs(v)}</div>
       <div class="delta" style="color:var(--text-muted)">${sub}</div>
     </div>`).join('');
   anBindPickList(wrap,i=>openAnDrill(tiles[i].pick));
@@ -200,16 +204,13 @@ function renderBvaChart(exps,from,to){
   CH.bva=new Chart(document.getElementById('an-bva').getContext('2d'),{
     type:'bar',
     data:{labels:allCats,datasets:[
-      {label:'Budget',data:budData,backgroundColor:'#e7e5e4',borderRadius:4,barPercentage:.55,categoryPercentage:.75},
-      {label:'Spent',data:actData,backgroundColor:actData.map((v,i)=>{const b=budData[i];if(!b)return'#a8a29e';if(v>=b)return'#fca5a5';if(v>=b*.8)return'#fcd34d';return'#86efac';}),borderRadius:4,barPercentage:.55,categoryPercentage:.75},
+      {label:'Budget',data:budData,backgroundColor:AN_F.none,borderRadius:3,barPercentage:.55,categoryPercentage:.75},
+      {label:'Spent',data:actData,backgroundColor:actData.map((v,i)=>{const b=budData[i];return(!b?'#a8a29e':v>=b?AN_F.bad:v>=b*.8?AN_F.warn:AN_F.good)+'cc';}),borderRadius:3,barPercentage:.55,categoryPercentage:.75},
     ]},
-    options:anClickable({indexAxis:'y',responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:11},color:'#78716c',boxWidth:10,boxHeight:10}},
-        tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
-      scales:{
-        x:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}},
-        y:{grid:{display:false},ticks:{font:{family:'DM Sans',size:11},color:'#57534e'}}
-      }},i=>openAnDrill({kind:'expCat',cat:allCats[i],via:'Budget vs actual'}))
+    options:anClickable(anChartOpts({indexAxis:'y',
+      plugins:{legend:anLegend(),
+        tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${anExact(c.raw)}`}}},
+      scales:{x:anY({beginAtZero:true}),y:anX({ticks:{autoSkip:false}})}}),i=>openAnDrill({kind:'expCat',cat:allCats[i],via:'Budget vs actual'}))
   });
 }
 
@@ -242,7 +243,7 @@ function renderCashflowChart(from,to,surplus){
   const expData=months.map(mk=>(byMK[mk]||[]).filter(isSpend).reduce((s,t)=>s+Number(t.amount),0));
   const empty=document.getElementById('an-cashflow-empty');
   const surEl=document.getElementById('cashflow-surplus');
-  surEl.textContent=`Net: ${fmt(surplus)}`;surEl.style.color=surplus>=0?'#166534':'#ef4444';
+  surEl.innerHTML=`Net ${anINR(surplus)}`;surEl.style.color=surplus>=0?AN_GOOD:AN_BAD;
   if(!months.length){empty.classList.remove('hidden');destroyChart('cashflow');return;}
   empty.classList.add('hidden');
   const shortLbl=mkShortLabel;
@@ -250,14 +251,13 @@ function renderCashflowChart(from,to,surplus){
   CH.cashflow=new Chart(document.getElementById('an-cashflow').getContext('2d'),{
     type:'bar',
     data:{labels:months.map(shortLbl),datasets:[
-      {label:'Income',data:incData,backgroundColor:'rgba(34,197,94,.7)',borderColor:'#22c55e',borderWidth:1.5,borderRadius:4,barPercentage:.55,categoryPercentage:.7},
-      {label:'Expenses',data:expData,backgroundColor:'rgba(239,68,68,.65)',borderColor:'#ef4444',borderWidth:1.5,borderRadius:4,barPercentage:.55,categoryPercentage:.7},
+      anBar('Income',incData,AN_PAL.income,{barPercentage:.55,categoryPercentage:.7}),
+      anBar('Expenses',expData,AN_PAL.spend,{barPercentage:.55,categoryPercentage:.7}),
     ]},
-    options:anClickable({responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:11},color:'#78716c',boxWidth:10,boxHeight:10}},
-        tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
-      scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
-        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}},
+    options:anClickable(anChartOpts({
+      plugins:{legend:anLegend(),
+        tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${anExact(c.raw)}`}}},
+      scales:{x:anX(),y:anY({beginAtZero:true})}}),
       (i,d)=>openAnDrill({kind:'cashflow',mk:months[i],flow:d===0?'income':'expense',via:'Cash flow'}))
   });
 }
@@ -277,18 +277,17 @@ function renderHistChart(){
   const mkExps=mk=>all.filter(t=>isSpend(t)&&mkOf(t.date)===mk);
   const shortLbl=mkShortLabel;
   const ds=[];
-  if(showBank)ds.push({acType:'bank',label:'Bank/UPI',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='bank').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(59,130,246,.75)',borderColor:'#3b82f6',borderWidth:2,borderRadius:4,stack:'s'});
-  if(showCash)ds.push({acType:'cash',label:'Cash',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cash').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(34,197,94,.75)',borderColor:'#22c55e',borderWidth:2,borderRadius:4,stack:'s'});
-  if(showCC)  ds.push({acType:'cc',label:'CC',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cc').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(245,158,11,.75)',borderColor:'#f59e0b',borderWidth:2,borderRadius:4,stack:'s'});
-  if(showShared)ds.push({acType:'shared',label:'Roommate Split',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='shared').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:'rgba(124,58,237,.75)',borderColor:'#7c3aed',borderWidth:2,borderRadius:4,stack:'s'});
+  if(showBank)ds.push({acType:'bank',label:'Bank/UPI',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='bank').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:AN_PAL.bank+'cc',borderColor:AN_PAL.bank,borderWidth:1,borderRadius:3,stack:'s'});
+  if(showCash)ds.push({acType:'cash',label:'Cash',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cash').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:AN_PAL.cash+'cc',borderColor:AN_PAL.cash,borderWidth:1,borderRadius:3,stack:'s'});
+  if(showCC)  ds.push({acType:'cc',label:'Credit card',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='cc').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:AN_PAL.cc+'cc',borderColor:AN_PAL.cc,borderWidth:1,borderRadius:3,stack:'s'});
+  if(showShared)ds.push({acType:'shared',label:'Roommate Split',data:months.map(mk=>mkExps(mk).filter(e=>e.acType==='shared').reduce((s,t)=>s+shareAmount(t),0)),backgroundColor:AN_PAL.shared+'cc',borderColor:AN_PAL.shared,borderWidth:1,borderRadius:3,stack:'s'});
   destroyChart('hist');
   CH.hist=new Chart(document.getElementById('an-hist').getContext('2d'),{
     type:'bar',data:{labels:months.map(shortLbl),datasets:ds},
-    options:anClickable({responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:11},color:'#78716c',boxWidth:10,boxHeight:10}},
-        tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
-      scales:{x:{grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
-        y:{grid:{color:'#f4f3f0'},stacked:true,ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}},
+    options:anClickable(anChartOpts({
+      plugins:{legend:anLegend(),
+        tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${anExact(c.raw)}`}}},
+      scales:{x:anX({stacked:true}),y:anY({stacked:true})}}),
       (i,d)=>openAnDrill({kind:'hist',mk:months[i],acType:ds[d].acType,label:ds[d].label,via:'Spending history'}))
   });
 }
@@ -308,14 +307,13 @@ function renderTrendChart(exps,from,to){
   CH.trend=new Chart(document.getElementById('an-trend').getContext('2d'),{
     type:'bar',
     data:{labels:dates.map(shortD),datasets:[
-      {type:'bar',label:'Daily',data,backgroundColor:'#e7e5e4',borderRadius:2,barPercentage:.8,order:2},
-      {type:'line',label:'7d Avg',data:avg,borderColor:'#1c1917',borderWidth:2,pointRadius:0,tension:.4,fill:false,order:1},
+      {type:'bar',label:'Daily',data,backgroundColor:AN_F.none,hoverBackgroundColor:'#a8a29e',borderRadius:2,barPercentage:.8,order:2},
+      anLine('7-day average',avg,AN_INK,{pointRadius:0,tension:.4,order:1}),
     ]},
-    options:anClickable({responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:true,position:'top',labels:{font:{family:'DM Sans',size:10},color:'#78716c',boxWidth:10,boxHeight:8}},
-        tooltip:{callbacks:{title:items=>items.length?fmtDMY(dates[items[0].dataIndex]):'',label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}},
-      scales:{x:{grid:{display:false},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',maxTicksLimit:12}},
-        y:{grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:v=>v>=1000?`₹${(v/1000).toFixed(0)}k`:`₹${v}`}}}},
+    options:anClickable(anChartOpts({
+      plugins:{legend:anLegend(),
+        tooltip:{callbacks:{title:items=>items.length?fmtDMY(dates[items[0].dataIndex]):'',label:c=>` ${c.dataset.label}: ${anExact(c.raw)}`}}},
+      scales:{x:anX({ticks:{maxTicksLimit:12}}),y:anY({beginAtZero:true})}}),
       i=>openAnDrill({kind:'day',date:dates[i],via:'Daily spending'}))
   });
 }
@@ -333,9 +331,9 @@ function renderTopCategories(exps){
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
         <div style="display:flex;align-items:center;gap:5px">
           <span style="width:7px;height:7px;border-radius:50%;background:${col.fg};flex-shrink:0;display:inline-block"></span>
-          <span style="font-size:.82rem;color:#292524">${esc(cat)}</span>
+          <span style="font-size:.78rem;color:#57534e">${esc(cat)}</span>
         </div>
-        <span class="num" style="font-size:.78rem;color:#57534e">${fmt(val)}</span>
+        <span style="font-size:.78rem;color:#1c1917">${anINR(val)}</span>
       </div>
       <div class="pt"><div class="pf" style="width:${pct}%;background:${col.fg};opacity:.7"></div></div>
     </div>`;
@@ -374,22 +372,21 @@ function renderNetWorthChart(){
   empty.classList.add('hidden');
   const parts=months.map(aeNetWorthAt);
   const nwData=parts.map(p=>p.total);
-  const colors=nwData.map(v=>v>=0?'rgba(34,197,94,.7)':'rgba(239,68,68,.7)');
-  const line={type:'line',label:'Net Worth',data:nwData,borderColor:'#1c1917',borderWidth:2,pointBackgroundColor:colors,pointRadius:4,tension:.3,order:-1,
-    ...(nwMode==='total'?{fill:true,backgroundColor:'rgba(28,25,23,.05)'}:{})};
-  const bar=(label,key,col,sign=1)=>({type:'bar',label,data:parts.map(p=>sign*p[key]),backgroundColor:col+'b3',borderColor:col,borderWidth:1,borderRadius:3,stack:'nw'});
-  const sets=nwMode==='parts'?[line,bar('Liquid cash','liquid','#3b82f6'),bar('Investments','inv','#7c3aed'),bar('Provident Fund','epf','#b45309'),bar('Loans','loans','#ef4444',-1)]:[line];
+  const colors=nwData.map(v=>v>=0?AN_F.good:AN_F.bad);
+  const line=anLine('Net worth',nwData,AN_INK,{pointBackgroundColor:colors,pointBorderColor:colors,pointRadius:4,tension:.3,order:-1,
+    ...(nwMode==='total'?{fill:true,backgroundColor:'rgba(28,25,23,.05)'}:{})});
+  const bar=(label,key,col,sign=1)=>({type:'bar',...anBar(label,parts.map(p=>sign*p[key]),col,{stack:'nw'})});
+  const sets=nwMode==='parts'?[line,bar('Liquid cash','liquid',AN_PAL.bank),bar('Investments','inv',AN_PAL.invested),bar('Provident Fund','epf',AN_PAL.epf),bar('Loans','loans',AN_F.bad,-1)]:[line];
   destroyChart('nw');
   CH.nw=new Chart(document.getElementById('an-networth').getContext('2d'),{
     type:'bar', // mixed: the net worth line over (in Breakdown) stacked bars of its parts
     data:{labels:months.map(mkShortLabel),datasets:sets},
-    options:{responsive:true,maintainAspectRatio:false,animation:false,
-      plugins:{legend:{display:nwMode==='parts',position:'bottom',labels:{boxWidth:10,boxHeight:10,font:{family:'DM Sans',size:10},color:'#78716c'}},
+    options:anChartOpts({
+      plugins:{legend:anLegend(nwMode==='parts'),
         tooltip:{filter:c=>c.datasetIndex===0,callbacks:{
-        label:c=>`Net Worth: ${fmt(c.raw)}`,
-        afterLabel:c=>{const p=parts[c.dataIndex];return[`Liquid cash: ${fmt(p.liquid)}`,`Investments: ${fmt(p.inv)}${p.market?'':' (at cost)'}`,...(p.epf?[`Provident Fund: ${fmt(p.epf)}`]:[]),...(p.loans?[`Loans: −${fmt(p.loans)}`]:[])];}}}},
-      scales:{x:{stacked:true,grid:{display:false},ticks:{font:{family:'DM Sans',size:10},color:'#a8a29e'}},
-        y:{stacked:nwMode==='parts',grid:{color:'#f4f3f0'},ticks:{font:{family:'DM Mono',size:10},color:'#78716c',callback:anAxisINR}}}}
+        label:c=>` Net worth: ${anExact(c.raw)}`,
+        afterLabel:c=>{const p=parts[c.dataIndex];return[`Liquid cash: ${anExact(p.liquid)}`,`Investments: ${anExact(p.inv)}${p.market?'':' (at cost)'}`,...(p.epf?[`Provident Fund: ${anExact(p.epf)}`]:[]),...(p.loans?[`Loans: −${fmt(p.loans)}`]:[])];}}}},
+      scales:{x:anX({stacked:true}),y:anY({stacked:nwMode==='parts'})}})
   });
 }
 
@@ -401,19 +398,19 @@ function renderSavingsRate(){
   const rate=f.savingsRate===null?0:f.savingsRate*100;
   const saved=f.kept+f.invested;
   const pct=Math.max(0,Math.min(rate,100));
-  const color=rate>=30?'#166534':rate>=10?'#d97706':'#ef4444';
+  const color=rate>=30?AN_GOOD:rate>=10?AN_WARN:AN_BAD;
   const label=f.savingsRate===null?'No income':rate>=50?'Excellent':rate>=30?'Good':rate>=10?'Fair':'Low';
   wrap.innerHTML=`
     <div>
-      <div style="font-size:2rem;font-weight:700;font-family:'DM Mono',monospace;color:${color};letter-spacing:-.03em">${f.savingsRate===null?'—':rate.toFixed(1)+'%'}</div>
-      <div style="font-size:.78rem;color:var(--text-muted);margin-top:2px">Savings Rate · <span style="color:${color};font-weight:500">${label}</span></div>
+      <div class="rw-big num" style="color:${color}">${f.savingsRate===null?'—':rate.toFixed(1)+'%'}</div>
+      <div class="al-s" style="margin-top:4px">${label}</div>
     </div>
-    <div class="pt" style="margin-top:4px"><div class="pf" style="width:${pct}%;background:${color};opacity:.7;transition:width .5s ease"></div></div>
-    <div style="display:flex;justify-content:space-between;gap:8px;font-size:.72rem;color:var(--text-muted);margin-top:2px;flex-wrap:wrap">
-      <span>Saved: ${fmt(Math.max(0,saved))} <span title="Kept as cash ${fmt(f.kept)} + invested ${fmt(f.invested)}">(kept + invested)</span></span>
-      <span>Income: ${fmt(f.income)}</span>
+    <div class="pt" style="margin-top:4px"><div class="pf" style="width:${pct}%;background:${f.savingsRate===null?'#e7e5e4':rate>=30?AN_F.good:rate>=10?AN_F.warn:AN_F.bad};opacity:.8;transition:width .5s ease"></div></div>
+    <div class="al-s" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span title="Kept as cash ${anExact(f.kept)} + invested ${anExact(f.invested)}">Saved ${anINR(Math.max(0,saved))}</span>
+      <span>Income ${anINR(f.income)}</span>
     </div>
-    <div style="background:#f4f3f0;border-radius:8px;padding:10px 12px;font-size:.78rem;color:#78716c;line-height:1.5">
+    <div class="an-tip">
       ${f.savingsRate===null?'Add income for this period to see your savings rate.':rate>=30?'Great discipline. Keep building your emergency fund.':rate>=10?'Decent savings. Try to cut one category to improve.':'Consider reviewing your largest expense categories.'}
     </div>`;
 }
@@ -474,6 +471,39 @@ function anDrillData(sp){
     const basis={income:'amount received',spend:'your share',others:'full amount paid',debt:'EMI paid',invested:'money into investments, less money taken out'};
     return{title:names[sp.bucket]||'Payments',sub:sp.mk?`${mkShortLabel(sp.mk)} · ${anRangeLabel(f,tt)}`:anRangeLabel(f,tt),amt:b.amt,basis:basis[sp.bucket]||'',txns:b.txns};
   }
+  if(sp.kind==='cat'){ // a category's personal spending over a period (Category changes)
+    const tx=aTxnsInRange(sp.from,sp.to).filter(t=>aeIsPersonal(t)&&t.category===sp.cat);
+    return{title:sp.cat,sub:anRangeLabel(sp.from,sp.to),amt:shareAmount,basis:'your share',txns:tx};
+  }
+  if(sp.kind==='wday'){ // personal spending on one weekday over a period (Weekday vs weekend)
+    const w=aeWeekday(sp.from,sp.to),n=w?w.count[sp.wd]:0;
+    const tx=aTxnsInRange(sp.from,sp.to).filter(t=>aeIsPersonal(t)&&new Date(t.date+'T00:00:00').getDay()===sp.wd);
+    const tot=tx.reduce((s,t)=>s+shareAmount(t),0),name=AN_WD_FULL[sp.wd];
+    return{title:`${name}s`,sub:anRangeLabel(sp.from,sp.to),amt:shareAmount,basis:`your share · ${fmt(n?tot/n:0)} a ${name} over ${n} ${name}s`,txns:tx};
+  }
+  if(sp.kind==='budget'){ // what a budget counts so far this cycle (Budget burn rate)
+    const tx=calcExps(sp.cat?[sp.cat]:null,sp.from,sp.to);
+    return{title:sp.cat?`${sp.cat} budget`:'Budget spending',sub:anRangeLabel(sp.from,sp.to),amt:shareAmount,basis:'your share, as budgets count it',txns:tx};
+  }
+  if(sp.kind==='card'){ // charges on one card in a period
+    const c=state.cards.find(x=>x.id===sp.cardId);
+    const tx=state.transactions.filter(t=>t.type==='expense'&&t.acType==='cc'&&t.acId===sp.cardId&&t.date>=sp.from&&t.date<=sp.to);
+    return{title:c?c.name:'Card',sub:anRangeLabel(sp.from,sp.to),amt:realAmount,basis:'charged to the card',txns:tx};
+  }
+  if(sp.kind==='cardpay'){ // every payment made to one card
+    const c=state.cards.find(x=>x.id===sp.cardId);
+    return{title:`Payments to ${c?c.name:'card'}`,sub:'All time',amt:t=>Number(t.amount)||0,basis:'paid to the card',txns:state.transactions.filter(t=>t.type==='transfer'&&t.toKey===`cc:${sp.cardId}`)};
+  }
+  if(sp.kind==='rm'){ // what moved the roommate balance (+ roommates owe you more, − you owe more)
+    const r=aeRoommates(today()),names={open:'Roommate balance',you:'You paid their part',they:'They paid your share',settled:'Settlements'};
+    return{title:names[sp.part]||'Roommates',sub:sp.part==='open'?`Since ${fmtDMY(r.since)}, when you were last all square`:`${mkShortLabel(sp.mk)} · ${anRangeLabel(sp.from,sp.to)}`,
+      amt:aeSplitDelta,basis:'+ they owe you more · − you owe more',txns:aeRoommateTxns(sp)};
+  }
+  if(sp.kind==='bank'){ // what moved one bank account / cash in the range
+    const a=sp.key==='cash'?{name:'Cash'}:state.banks.find(x=>`bank:${x.id}`===sp.key)||{name:'Account'};
+    const what=sp.size!==undefined?`payments ${AE_SIZES[sp.size][2]}`:sp.group?sp.group:sp.dir==='in'?'money in':'money out';
+    return{title:`${a.name} · ${what}`,sub:range,amt:t=>Math.abs(aeAcctDelta(t,sp.key)),basis:sp.dir==='in'?'into the account':'out of the account',txns:aeBankTxns(sp,from,to)};
+  }
   if(sp.kind==='essentials'){
     const r=aeRunway(),ms=r.ess.months,f=mkRange(ms[0]).from,tt=ms.length?mkRange(ms[ms.length-1]).to:to,b=aeBucketTxns(f,tt,'essentials');
     return{title:'Essentials',sub:anRangeLabel(f,tt),amt:b.amt,basis:`fixed + essential (your share) + EMIs · ${fmt(r.ess.avg)} a month over ${r.estimate?'this month so far, scaled':ms.length+' month'+(ms.length===1?'':'s')}`,txns:b.txns};
@@ -524,7 +554,7 @@ function renderAnDrill(){
   const total=txns.reduce((s,t)=>s+d.amt(t),0);
   document.getElementById('an-drill-title').textContent=d.title;
   document.getElementById('an-drill-sub').textContent=[anDrillSpec.via,d.sub].filter(Boolean).join(' · ');
-  document.getElementById('an-drill-total').innerHTML=`<span class="num">${fmt(total)}</span><span>${txns.length} payment${txns.length===1?'':'s'} · ${d.basis}</span>`;
+  document.getElementById('an-drill-total').innerHTML=`<span class="num">${anExact(total)}</span><span>${anCount(txns.length)} payment${txns.length===1?'':'s'} · ${d.basis}</span>`;
   const list=document.getElementById('an-drill-list');
   list.innerHTML='';
   if(!txns.length){list.innerHTML='<div class="an-drill-empty">No payments here for this range</div>';return;}
@@ -534,7 +564,7 @@ function renderAnDrill(){
       day=t.date;i=0;
       const dayTot=txns.filter(x=>x.date===day).reduce((s,x)=>s+d.amt(x),0);
       const h=document.createElement('div');h.className='an-drill-day';
-      h.innerHTML=`<span>${fmtDMY(day)}</span><span class="num">${fmt(dayTot)}</span>`;
+      h.innerHTML=`<span>${fmtDMY(day)}</span><span class="num">${anExact(dayTot)}</span>`;
       list.appendChild(h);
     }
     const row=buildRow(t,false,false); // canDel=false: no edit / delete buttons

@@ -577,6 +577,12 @@ canvas{max-width:100%}
 .an-drill-empty{font-size:.8rem;color:var(--text-muted);text-align:center;padding:28px 0}
 .an-pick{cursor:pointer;border-radius:6px;transition:background .12s}
 .an-pick:hover,.an-pick:focus-visible{background:#f4f3f0;outline:none}
+/* Analytics stat tiles that open the payments behind them: a small ↗ shows on hover / focus */
+.stat-tile.an-pick{position:relative;border-radius:11px;transition:background .12s,border-color .12s}
+.stat-tile.an-pick:hover,.stat-tile.an-pick:focus-visible{background:#faf9f7;border-color:#d6d3d1}
+.tile-go{position:absolute;top:11px;right:11px;color:var(--text-muted);opacity:0;transition:opacity .15s}
+.stat-tile.an-pick:hover .tile-go,.stat-tile.an-pick:focus-visible .tile-go{opacity:.85}
+@media(hover:none){.tile-go{opacity:.45}}
 .an-drill-resizer{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;z-index:1}
 .an-drill-resizer::after{content:'';position:absolute;left:3px;top:50%;width:2px;height:40px;margin-top:-20px;border-radius:2px;background:#d6d3d1;opacity:0;transition:opacity .15s}
 .an-drill-resizer:hover::after,.an-drill-resizer:focus-visible::after,.an-drill-resizing .an-drill-resizer::after{opacity:1}

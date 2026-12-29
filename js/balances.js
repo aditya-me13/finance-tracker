@@ -55,9 +55,27 @@ function computeBal(upto){
   const totInvCash=Object.values(iv).reduce((s,v)=>s+v,0);
   const totHoldingsValue=state.investments.holdings.reduce((s,h)=>s+(Number(h.units)||0)*(Number(h.nav)||Number(h.buyPrice)||0),0);
   const totEPF=Object.values(ep).reduce((s,v)=>s+v,0);
+  const lo=loansOutstanding(upto),totLoans=Object.values(lo).reduce((s,v)=>s+v,0);
   const liquid=totBank+ca-totCC; // EPF is never liquid
   const investWorth=totInvCash+totHoldingsValue;
-  return{bk,ca,cd,iv,ep,totBank,totBankAll,totCC,totInvCash,totHoldingsValue,totEPF,liquid,investWorth,netWorth:liquid+investWorth+totEPF};
+  return{bk,ca,cd,iv,ep,lo,totBank,totBankAll,totCC,totInvCash,totHoldingsValue,totEPF,totLoans,liquid,investWorth,netWorth:liquid+investWorth+totEPF-totLoans};
+}
+
+/* Loan outstanding per loan ({id: amount}), a liability in Net Worth. l.outstanding is today's figure
+   and each EMI payment (an expense with loanId) lowered it by its amount, so the outstanding at an
+   earlier date is today's plus the EMIs paid after it, capped at the principal. Loans have no start
+   date, so dates before the loan was taken still show it. */
+function loansOutstanding(upto){
+  const out={};
+  (state.loans||[]).forEach(l=>{
+    let v=Number(l.outstanding)||0;
+    if(upto){
+      state.transactions.forEach(t=>{if(t.type==='expense'&&t.loanId===l.id&&t.date>upto)v+=Number(t.amount)||0;});
+      const p=Number(l.principal)||0;if(p>0)v=Math.min(v,p);
+    }
+    out[l.id]=Math.max(0,v);
+  });
+  return out;
 }
 
 /* ── Shared (combined) credit limit ─────────────────────────

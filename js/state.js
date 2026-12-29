@@ -212,6 +212,12 @@ function normalizeState(){
   if(!Array.isArray(state.epf))state.epf=[];
   // Sidebar notes: [{id, text, createdAt, updatedAt}]
   state.notes=Array.isArray(state.notes)?state.notes.filter(n=>n&&n.id&&typeof n.text==='string'):[];
+  // Analytics settings (synced as one field): emergency-fund target in months, and how each expense
+  // category counts ('fixed' | 'essential' | 'discretionary' | 'invest'; unset = guessed from its name)
+  const ap=state.analyticsPrefs&&typeof state.analyticsPrefs==='object'?state.analyticsPrefs:{};
+  state.analyticsPrefs={emergencyMonths:[3,6,12].includes(ap.emergencyMonths)?ap.emergencyMonths:6,
+    categoryClass:ap.categoryClass&&typeof ap.categoryClass==='object'?ap.categoryClass:{},
+    ...(ap.fire&&typeof ap.fire==='object'?{fire:ap.fire}:{})};
   // EPF schedule: amounts live in steps[] ({from:'YYYY-MM', employee, employer}); older copies kept one pair
   state.epf.forEach(a=>{
     const m=a.monthly||(a.monthly={enabled:false,day:0,startMonth:'',endMonth:'',steps:[],lastRunDate:''});

@@ -137,6 +137,7 @@ function renderAnalytics(){
   renderStatTiles(totalSpent,totalInc,surplus,exps,incs,trueSpent,frontedForOthers,owedToOthers,others.length,othersAmt);
   renderAnalyticsOverview();
   renderAnalyticsSpending();
+  renderAnalyticsAccounts();
   renderBvaChart(exps,from,to);
   renderAnExpDonut(exps);
   renderAnIncDonut(incs);
@@ -484,6 +485,24 @@ function anDrillData(sp){
     const tx=aTxnsInRange(sp.from,sp.to).filter(t=>aeIsPersonal(t)&&new Date(t.date+'T00:00:00').getDay()===sp.wd);
     const tot=tx.reduce((s,t)=>s+shareAmount(t),0),name=AN_WD_FULL[sp.wd];
     return{title:`${name}s`,sub:anRangeLabel(sp.from,sp.to),amt:shareAmount,basis:`your share · ${fmt(n?tot/n:0)} a ${name} over ${n} ${name}s`,txns:tx};
+  }
+  if(sp.kind==='budget'){ // what a budget counts so far this cycle (Budget burn rate)
+    const tx=calcExps(sp.cat?[sp.cat]:null,sp.from,sp.to);
+    return{title:sp.cat?`${sp.cat} budget`:'Budget spending',sub:anRangeLabel(sp.from,sp.to),amt:shareAmount,basis:'your share, as budgets count it',txns:tx};
+  }
+  if(sp.kind==='card'){ // charges on one card in a period
+    const c=state.cards.find(x=>x.id===sp.cardId);
+    const tx=state.transactions.filter(t=>t.type==='expense'&&t.acType==='cc'&&t.acId===sp.cardId&&t.date>=sp.from&&t.date<=sp.to);
+    return{title:c?c.name:'Card',sub:anRangeLabel(sp.from,sp.to),amt:realAmount,basis:'charged to the card',txns:tx};
+  }
+  if(sp.kind==='cardpay'){ // every payment made to one card
+    const c=state.cards.find(x=>x.id===sp.cardId);
+    return{title:`Payments to ${c?c.name:'card'}`,sub:'All time',amt:t=>Number(t.amount)||0,basis:'paid to the card',txns:state.transactions.filter(t=>t.type==='transfer'&&t.toKey===`cc:${sp.cardId}`)};
+  }
+  if(sp.kind==='split'){ // open split bills in one age bucket (Roommate settlements)
+    const r=aeRoommates(to),b=r.buckets[sp.bucket]||{ids:[],label:''};
+    return{title:`Owed to you · ${b.label}`,sub:'Bills you paid that roommates haven\'t settled',amt:t=>r.outById[t.id]||0,basis:'still owed to you',
+      txns:state.transactions.filter(t=>b.ids.includes(t.id))};
   }
   if(sp.kind==='essentials'){
     const r=aeRunway(),ms=r.ess.months,f=mkRange(ms[0]).from,tt=ms.length?mkRange(ms[ms.length-1]).to:to,b=aeBucketTxns(f,tt,'essentials');

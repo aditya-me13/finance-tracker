@@ -715,3 +715,18 @@ button.hm-c:hover,button.hm-c:focus-visible{outline:2px solid #1c1917;outline-of
 .cm-up div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:baseline}
 .cm-up-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#292524}
 @media(max-width:600px){.cm-grid{grid-template-columns:minmax(0,1fr)}.hm-month .hm-c{height:40px;padding:3px 4px}.hm-month .hm-c b{font-size:.58rem}}
+
+/* ── Cash flow + Accounts (analytics part 3) ───────────────── */
+.cd-u{display:flex;align-items:center;gap:8px;font-size:.72rem}
+.cd-util{flex:1;min-width:50px;height:6px;border-radius:3px;background:#f4f3f0;overflow:hidden}
+.cd-util i{display:block;height:100%;border-radius:3px}
+.rm-oldest{font-size:.75rem;color:#57534e;background:#faf9f7;border:1px solid #f0eeec;border-radius:8px;padding:7px 10px}
+.rm-age{display:flex;flex-direction:column;gap:6px}
+.rm-bucket{display:grid;grid-template-columns:72px minmax(0,1fr) auto 22px;align-items:center;gap:8px;padding:5px 6px;margin:0 -6px;border:none;background:none;border-radius:6px;font:inherit;font-size:.75rem;color:#57534e;text-align:left;cursor:pointer}
+.rm-bucket:hover:not(:disabled),.rm-bucket:focus-visible{background:#f4f3f0;outline:none}
+.rm-bucket:disabled{cursor:default;opacity:.6}
+.rm-bucket div{height:8px;border-radius:4px;background:#f4f3f0;overflow:hidden}
+.rm-bucket i{display:block;height:100%;border-radius:4px}
+.rm-bucket b{font-weight:600;color:#1c1917}
+.rm-bucket em{font-style:normal;font-size:.68rem;color:var(--text-muted);text-align:right}
+.an-tbl-first-nowrap td:first-child{white-space:nowrap}

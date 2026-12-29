@@ -1,7 +1,7 @@
 /* ── Analytics tabs + Overview cards ──────────────────────────
-   The Analytics page is split into tabs (Overview · Spending · Cash Flow); the date range and the
+   The Analytics page is split into tabs (Overview · Spending · Cash Flow · Accounts); the date range and the
    summary tiles stay above them. All numbers come from js/analytics-engine.js. */
-const AN_TABS=['overview','spending','cashflow'];
+const AN_TABS=['overview','spending','cashflow','accounts'];
 let anTab=(()=>{try{const t=localStorage.getItem('ft-an-tab');return AN_TABS.includes(t)?t:'overview';}catch(e){return'overview';}})();
 function setAnTab(t){
   if(!AN_TABS.includes(t))return;
@@ -399,4 +399,124 @@ function renderCommitCard(){
     options:anChartOpts({plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:8,boxHeight:8,font:{family:'DM Sans',size:9},color:'#78716c'}},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>` ${c.dataset.label}: ${fmt(c.raw)}`}}},
       scales:{x:{stacked:true,grid:{display:false},ticks:{...anTicks,font:{family:'DM Sans',size:9}}},y:{stacked:true,grid:{color:'#f4f3f0'},ticks:{...anMono,font:{family:'DM Mono',size:9},maxTicksLimit:4,callback:anAxisINR}}}})
   });
+}
+
+/* ════ Cash Flow + Accounts (part 3) ════ */
+function renderAnalyticsAccounts(){
+  renderBurnCard();
+  renderCardsCard();
+  renderRoommatesCard();
+}
+const anNum=s=>Number(String(s).replace(/[^0-9.\-]/g,''))||0;
+
+/* ── C2. Budget burn rate ── */
+function renderBurnCard(){
+  const el=document.getElementById('an-burn');if(!el)return;
+  const{to}=getRangeDates(),b=aeBurnRate(to);
+  const over=b.budget>0&&b.projected>b.budget,diff=b.budget-b.projected;
+  const st={over:['Over budget','#ef4444'],likely:['Likely over','#d97706'],ok:['On track','#166534']};
+  const dayTxt=!b.asOf?'not started yet':b.complete?`all ${b.totalDays} days`:`day ${b.elapsed} of ${b.totalDays}`;
+  el.innerHTML=`
+    <div class="an-card-head"><div><div class="an-card-title">Budget burn rate</div>
+      <div class="an-card-sub">${mkLabel(b.mk)} · ${dayTxt}. Spending as your budgets count it (your share). Projection: fixed costs and EMIs as paid, the rest at its pace so far.</div></div></div>
+    ${!b.asOf?'<div class="chart-empty" style="height:auto;padding:22px 8px">This month cycle hasn\'t started yet.</div>':`
+    <div class="al-kpis">
+      <div class="al-kpi">${anLink({kind:'budget',from:b.from,to:b.asOf},`<span class="al-l">Spent so far</span><b class="num">${fmt(b.spent)}</b>`)}<span class="al-s">${b.budget>0?`${anPct(b.spent/b.budget)} of ${fmt(b.budget)}`:'no monthly budget set'}</span></div>
+      ${b.budget>0&&!b.complete?`<div class="al-kpi"><span class="al-l">Ideal by today</span><b class="num">${fmt(b.ideal)}</b><span class="al-s">${b.spent<=b.ideal?`${fmt(b.ideal-b.spent)} under pace`:`<span style="color:#d97706">${fmt(b.spent-b.ideal)} ahead of pace</span>`}</span></div>`:''}
+      <div class="al-kpi"><span class="al-l">${b.complete?'Month total':'Projected month end'}</span><b class="num" style="color:${over?'#ef4444':'inherit'}">${fmt(b.projected)}</b><span class="al-s">${b.complete?'cycle complete':'at the current pace'}</span></div>
+      ${b.budget>0?`<div class="al-kpi"><span class="al-l">${b.complete?'Result':'Expected'}</span><b class="num" style="color:${diff>=0?'#166534':'#ef4444'}">${diff>=0?'':'−'}${fmt(Math.abs(diff))}</b><span class="al-s">${diff>=0?'under budget':'over budget'}</span></div>`:''}
+    </div>
+    <div class="al-chart" style="height:220px"><canvas id="an-burn-chart" aria-label="Cumulative spending against the budget"></canvas></div>
+    ${b.budget<=0?'<div class="al-note">Set a monthly budget (Dashboard → Monthly Budget → Edit budgets) to compare against an ideal pace.</div>':''}
+    ${b.cats.length?`<div class="an-tbl-wrap"><table class="an-tbl an-tbl-click"><thead><tr><th>Category budget</th><th class="r">Budget</th><th class="r">Spent</th><th class="r">${b.complete?'Total':'Projected'}</th><th class="r">Status</th></tr></thead><tbody>
+      ${b.cats.map(c=>`<tr tabindex="0" role="button" aria-label="${esc(c.cat)}: show payments" onclick='openAnDrill(${JSON.stringify({kind:'budget',cat:c.cat,from:b.from,to:b.asOf})})' onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+        <td>${esc(c.cat)}</td><td class="r num">${fmt(c.budget)}</td><td class="r num">${fmt(c.spent)}</td><td class="r num">${fmt(c.projected)}</td>
+        <td class="r"><span class="badge-sm" style="background:${st[c.status][1]}1f;color:${st[c.status][1]}">${st[c.status][0]}</span></td></tr>`).join('')}</tbody></table></div>`:''}`}`;
+  destroyChart('burn');
+  const cv=document.getElementById('an-burn-chart');if(!cv)return;
+  const labels=[],act=[],ideal=[],proj=[];
+  for(let i=0;i<b.totalDays;i++){
+    const d=aeAddDays(b.from,i);labels.push(Number(d.slice(8)));
+    act.push(i<b.series.length?b.series[i].cum:null);
+    ideal.push(b.budget>0?aeR2(b.budget*(i+1)/b.totalDays):null);
+    proj.push(!b.complete&&i>=b.elapsed-1?aeR2(b.spent+(b.projected-b.spent)*(i-(b.elapsed-1))/Math.max(1,b.totalDays-b.elapsed)):null);
+  }
+  const sets=[{label:'Spent',data:act,borderColor:'#1c1917',backgroundColor:'rgba(28,25,23,.06)',fill:true,borderWidth:2,pointRadius:0,tension:.2}];
+  if(!b.complete)sets.push({label:'Projected',data:proj,borderColor:over?'#ef4444':'#78716c',borderDash:[5,4],borderWidth:1.8,pointRadius:0});
+  if(b.budget>0)sets.push({label:'Ideal pace',data:ideal,borderColor:'#22c55e',borderDash:[3,3],borderWidth:1.4,pointRadius:0},{label:'Budget',data:labels.map(()=>b.budget),borderColor:'#ef4444',borderWidth:1.2,pointRadius:0});
+  CH.burn=new Chart(cv.getContext('2d'),{type:'line',data:{labels,datasets:sets},
+    options:anChartOpts({interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:10,boxHeight:2,font:{family:'DM Sans',size:10},color:'#78716c'}},
+        tooltip:{filter:c=>c.raw!==null,callbacks:{title:it=>`${it[0].label} ${mkLabel(b.mk).split(' ')[0]}`,label:c=>` ${c.dataset.label}: ${fmt(c.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:{...anTicks,maxTicksLimit:10}},y:{beginAtZero:true,grid:{color:'#f4f3f0'},ticks:{...anMono,callback:anAxisINR}}}})});
+}
+
+/* ── D1. Credit cards ── */
+const AN_CARD_COL=['#3b82f6','#f59e0b','#7c3aed','#14b8a6','#ef4444','#0ea5e9'];
+function renderCardsCard(){
+  const el=document.getElementById('an-cards');if(!el)return;
+  const{to}=getRangeDates(),c=aeCards(to);
+  if(!c.rows.length){el.innerHTML=`<div class="an-card-head"><div><div class="an-card-title">Credit cards</div></div></div><div class="chart-empty" style="height:auto;padding:22px 8px">No credit cards added.</div>`;destroyChart('cardSpend');destroyChart('cardOut');return;}
+  const r=mkRange(c.end);
+  const util=x=>x.util===null?'<span class="an-muted">no limit</span>':`<div class="cd-util"><i style="width:${Math.min(100,x.util*100).toFixed(1)}%;background:${x.util>.8?'#ef4444':x.util>.3?'#f59e0b':'#22c55e'}"></i></div><span class="num">${anPct(x.util)}</span>`;
+  el.innerHTML=`
+    <div class="an-card-head"><div><div class="an-card-title">Credit cards</div>
+      <div class="an-card-sub">Spending, dues, limits and payments per card · spending for ${mkLabel(c.end)}. Rewards and fees aren't tracked.</div></div></div>
+    <div class="an-tbl-wrap"><table class="an-tbl an-tbl-first-nowrap"><thead><tr><th>Card</th><th class="r">Spent (${mkShortLabel(c.end)})</th><th class="r">Outstanding</th><th class="r">Available</th><th style="min-width:130px">Utilisation</th><th class="r">Bill / due</th><th class="r">Last payment</th></tr></thead><tbody>
+      ${c.rows.map((x,i)=>`<tr>
+        <td><span class="cmp-dot" style="background:${AN_CARD_COL[i%AN_CARD_COL.length]};display:inline-block;margin-right:6px"></span>${esc(x.name)}${x.shared?` <span class="an-muted" title="Shared limit with ${esc(x.group.join(', '))}">· shared</span>`:''}${x.overdue>0.004?` <span class="badge-sm" style="background:#fee2e2;color:#b91c1c">overdue ${fmt(x.overdue)}</span>`:''}</td>
+        <td class="r">${x.spendNow>0?anLink({kind:'card',cardId:x.id,from:r.from,to:r.to},`<span class="num">${fmt(x.spendNow)}</span>`):'<span class="num an-muted">₹0.00</span>'}</td>
+        <td class="r num" style="color:${x.outstanding>0.004?'#ef4444':'inherit'}">${fmt(x.outstanding)}</td>
+        <td class="r num">${x.limit>0?fmt(x.avail):'—'}</td>
+        <td><div class="cd-u">${util(x)}</div></td>
+        <td class="r an-muted">${x.billDay?`${x.billDay}${ordSuffix(x.billDay)}`:'—'} / ${x.dueDay?`${x.dueDay}${ordSuffix(x.dueDay)}`:'—'}${x.nextDue?`<div style="font-size:.66rem">next ${fmtDMY(x.nextDue)}</div>`:''}</td>
+        <td class="r">${x.lastPay?anLink({kind:'cardpay',cardId:x.id},`<span class="num">${fmt(x.lastPay.amount)}</span> <span class="an-muted">${fmtDMY(x.lastPay.date)}</span>`,'All payments to this card'):'<span class="an-muted">none yet</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="stack-sm" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px">
+      <div><div class="al-l" style="margin-bottom:6px">Spending per month</div><div style="height:180px;position:relative"><canvas id="an-card-spend" aria-label="Spending per card each month"></canvas></div></div>
+      <div><div class="al-l" style="margin-bottom:6px">Outstanding at month end</div><div style="height:180px;position:relative"><canvas id="an-card-out" aria-label="Outstanding per card at each month end"></canvas></div></div>
+    </div>`;
+  const labels=c.months.map(mkShortLabel),col=i=>AN_CARD_COL[i%AN_CARD_COL.length];
+  const legend={display:c.rows.length>1,position:'bottom',labels:{boxWidth:8,boxHeight:8,font:{family:'DM Sans',size:10},color:'#78716c'}};
+  destroyChart('cardSpend');
+  CH.cardSpend=new Chart(document.getElementById('an-card-spend').getContext('2d'),{type:'bar',
+    data:{labels,datasets:c.rows.map((x,i)=>({label:x.name,data:x.spend,backgroundColor:col(i)+'cc',borderRadius:3}))},
+    options:anClickable(anChartOpts({plugins:{legend,tooltip:{callbacks:{label:t=>` ${t.dataset.label}: ${fmt(t.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:anTicks},y:{beginAtZero:true,grid:{color:'#f4f3f0'},ticks:{...anMono,maxTicksLimit:5,callback:anAxisINR}}}}),
+      (i,di)=>{const m=mkRange(c.months[i]);openAnDrill({kind:'card',cardId:c.rows[di].id,from:m.from,to:m.to});})});
+  destroyChart('cardOut');
+  CH.cardOut=new Chart(document.getElementById('an-card-out').getContext('2d'),{type:'line',
+    data:{labels,datasets:c.rows.map((x,i)=>({label:x.name,data:x.outTrend,borderColor:col(i),backgroundColor:col(i),borderWidth:2,pointRadius:3,tension:.25}))},
+    options:anChartOpts({plugins:{legend,tooltip:{callbacks:{label:t=>` ${t.dataset.label}: ${fmt(t.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:anTicks},y:{beginAtZero:true,grid:{color:'#f4f3f0'},ticks:{...anMono,maxTicksLimit:5,callback:anAxisINR}}}})});
+}
+
+/* ── D2. Roommate settlements ── */
+function renderRoommatesCard(){
+  const el=document.getElementById('an-roommates');if(!el)return;
+  const{to}=getRangeDates(),r=aeRoommates(to);
+  const hasAny=r.totalFronted>0.004||r.recovered>0.004||r.youOwe>0.004;
+  const maxB=Math.max(1,...r.buckets.map(b=>b.amount));
+  el.innerHTML=`
+    <div class="an-card-head"><div><div class="an-card-title">Roommate settlements</div>
+      <div class="an-card-sub">Money you fronted on split bills and how fast it comes back. Splits aren't recorded per roommate, so this covers all roommates together.</div></div></div>
+    ${!hasAny?'<div class="chart-empty" style="height:auto;padding:22px 8px">No split bills yet.</div>':`
+    <div class="al-kpis">
+      <div class="al-kpi"><span class="al-l">Owed to you</span><b class="num" style="color:${r.owedToYou>0.004?'#166534':'inherit'}">${fmt(r.owedToYou)}</b><span class="al-s">${r.openCount} open bill${r.openCount===1?'':'s'}</span></div>
+      <div class="al-kpi"><span class="al-l">You owe</span><b class="num" style="color:${r.youOwe>0.004?'#ef4444':'inherit'}">${fmt(r.youOwe)}</b><span class="al-s">net ${r.net>=0?'+':'−'}${fmt(Math.abs(r.net))}</span></div>
+      <div class="al-kpi"><span class="al-l">Fronted · recovered</span><b class="num">${fmt(r.totalFronted)}</b><span class="al-s">${fmt(r.recovered)} paid back, all time</span></div>
+      <div class="al-kpi"><span class="al-l">Days to settle</span><b class="num">${r.avgDays===null?'—':r.avgDays.toFixed(1)}</b><span class="al-s">${r.avgDays===null?'no settled bills yet':'average, weighted by amount'}</span></div>
+    </div>
+    ${r.oldest?`<div class="rm-oldest">Oldest open: <b>${esc(r.oldest.desc)}</b> · ${fmtDMY(r.oldest.date)} · ${r.oldest.days} days · <b class="num">${fmt(r.oldest.out)}</b> still owed</div>`:''}
+    <div class="stack-sm" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px">
+      <div><div class="al-l" style="margin-bottom:8px">Still owed to you, by age</div>
+        <div class="rm-age">${r.buckets.map(b=>`<button type="button" class="rm-bucket"${b.count?` onclick='openAnDrill(${JSON.stringify({kind:'split',bucket:b.i})})'`:' disabled'} title="${b.count?'Show these bills':'Nothing in this range'}">
+          <span>${b.label}</span><div><i style="width:${(b.amount/maxB*100).toFixed(1)}%;background:${['#22c55e','#84cc16','#f59e0b','#ef4444'][b.i]}"></i></div><b class="num">${fmt(b.amount)}</b><em>${b.count}</em></button>`).join('')}</div></div>
+      <div><div class="al-l" style="margin-bottom:6px">Fronted vs paid back, per month</div><div style="height:170px;position:relative"><canvas id="an-rm-chart" aria-label="Money fronted and paid back each month"></canvas></div></div>
+    </div>`}`;
+  destroyChart('rm');
+  const cv=document.getElementById('an-rm-chart');if(!cv||!r.monthly.length)return;
+  CH.rm=new Chart(cv.getContext('2d'),{type:'bar',
+    data:{labels:r.monthly.map(m=>mkShortLabel(m.mk)),datasets:[{label:'Fronted',data:r.monthly.map(m=>m.fronted),backgroundColor:'#3b82f6b3',borderRadius:3},{label:'Paid back',data:r.monthly.map(m=>m.recovered),backgroundColor:'#22c55eb3',borderRadius:3}]},
+    options:anChartOpts({plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:8,boxHeight:8,font:{family:'DM Sans',size:10},color:'#78716c'}},tooltip:{callbacks:{label:t=>` ${t.dataset.label}: ${fmt(t.raw)}`}}},
+      scales:{x:{grid:{display:false},ticks:anTicks},y:{beginAtZero:true,grid:{color:'#f4f3f0'},ticks:{...anMono,maxTicksLimit:5,callback:anAxisINR}}}})});
 }

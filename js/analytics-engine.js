@@ -374,3 +374,93 @@ function aeRecurringHistory(to){
     return out;
   });
 }
+
+/* ── Cash flow & accounts (part 3) ── */
+/* Budget burn rate for the month cycle containing `to`, on the budget's own rules (calcExps: your share,
+   spread parts in their own cycle, settlements and "paid for others" left out) so it matches the
+   Monthly Budget card. Month-end projection: commitments already paid (fixed + EMIs) stay as they are,
+   and the rest is extended at its daily rate so far. Category budgets get the same projection. */
+function aeBurnRate(to){
+  return aeMemo(`burn|${to}`,()=>{
+    const mk=mkOf(to),{from:cf,to:ct}=mkRange(mk),t=today();
+    const totalDays=aeDaysBetween(cf,ct)+1,asOf=t<cf?null:t<ct?t:ct,elapsed=asOf?aeDaysBetween(cf,asOf)+1:0;
+    const exps=asOf?calcExps(null,cf,asOf):[];
+    const committed=x=>['fixed','debt'].includes(aeExpClass(x));
+    const project=list=>{
+      const c=aeSum(list.filter(committed),shareAmount),v=aeSum(list.filter(x=>!committed(x)),shareAmount);
+      return aeR2(elapsed>=totalDays||!elapsed?c+v:c+v/elapsed*totalDays);
+    };
+    const byDay={};exps.forEach(x=>{byDay[x.date]=(byDay[x.date]||0)+shareAmount(x);});
+    const series=[];let cum=0;
+    for(let d=cf,i=0;asOf&&d<=asOf&&i<40;d=aeAddDays(d,1),i++){cum+=byDay[d]||0;series.push({d,cum:aeR2(cum)});}
+    const budget=Number(state.monthlyBudget)||0,spent=aeR2(aeSum(exps,shareAmount)),projected=project(exps);
+    const cats=Object.keys(state.categoryBudgets||{}).filter(k=>state.categoryBudgets[k]>0).map(cat=>{
+      const list=exps.filter(x=>x.category===cat),b=Number(state.categoryBudgets[cat])||0,s=aeR2(aeSum(list,shareAmount)),p=project(list);
+      return{cat,budget:b,spent:s,projected:p,status:s>b+0.004?'over':p>b+0.004?'likely':'ok'};
+    }).sort((a,b)=>({over:0,likely:1,ok:2}[a.status]-{over:0,likely:1,ok:2}[b.status])||b.projected/b.budget-a.projected/a.budget);
+    return{mk,from:cf,to:ct,asOf,elapsed,totalDays,budget,spent,projected,
+      ideal:budget&&elapsed?aeR2(budget*elapsed/totalDays):0,series,cats,complete:elapsed>=totalDays};
+  });
+}
+
+/* Credit cards: for each card, spending per month cycle (real charges on the card), outstanding,
+   limit / available / utilisation (a shared limit counts the whole group), bill and due days, the
+   outstanding at each month end, and payments (transfers to the card). Last 6 cycles up to `to`. */
+function aeCards(to){
+  return aeMemo(`cards|${to}`,()=>{
+    const end=mkOf(to),cur=curMK(),first=aeFirstMK(),b=computeBal(),months=[];
+    for(let i=5;i>=0;i--){const m=shiftMK(end,-i);if(m>=first)months.push(m);}
+    if(!months.length)months.push(end);
+    const ends=months.map(m=>m>=cur?b:computeBal(mkRange(m).to));
+    const rows=state.cards.map(c=>{
+      const li=cardLimitInfo(c,b),di=getCardDueInfo(c,b);
+      const spendIn=m=>{const r=mkRange(m);return aeR2(aeSum(state.transactions.filter(t=>t.type==='expense'&&t.acType==='cc'&&t.acId===c.id&&t.date>=r.from&&t.date<=r.to),realAmount));};
+      const pays=state.transactions.filter(t=>t.type==='transfer'&&t.toKey===`cc:${c.id}`).sort((x,y)=>y.date.localeCompare(x.date));
+      return{id:c.id,name:c.name,spend:months.map(spendIn),spendNow:spendIn(end),outstanding:aeR2(b.cd[c.id]||0),
+        limit:li.limit,avail:aeR2(li.avail),util:li.limit>0?li.used/li.limit:null,shared:li.shared,group:li.group.map(x=>x.name),
+        billDay:cardBillDay(c),dueDay:Number(c.dueDay)||0,nextDue:di.ds&&di.ds.due?dateToStr(di.ds.due):'',billed:aeR2(di.billed),overdue:aeR2(di.overdue||0),
+        outTrend:ends.map(x=>aeR2(x.cd[c.id]||0)),lastPay:pays[0]||null,
+        paid6:aeR2(aeSum(pays.filter(p=>p.date>=mkRange(months[0]).from),p=>p.amount))};
+    });
+    return{months,end,rows};
+  });
+}
+
+/* Roommate settlements (all roommates together: splits don't record who):
+   - fronted: what roommates owed you on bills you paid (bill − your share), all time
+   - recovered: money roommates paid you back (settlements received), all time
+   - owedToYou / youOwe / net: what's still open, as in the sidebar
+   - aging of what's still owed to you, by the bill's date
+   - days to settle: from each bill to the payment that cleared it (allocated payments, or the
+     "Settle Up" that marked it settled), weighted by amount */
+function aeRoommates(to){
+  return aeMemo(`rm|${to}`,()=>{
+    const alloc=buildSplitAllocMap(),sb=computeSplitwiseBalance(),t=today();
+    const fronted=state.transactions.filter(x=>x.type==='expense'&&x.shared&&x.acType!=='shared');
+    const recv=state.transactions.filter(x=>x.splitSettle==='received');
+    const rec=x=>Math.max(0,(Number(x.amount)||0)-splitShareOf(x));
+    const open=splitFrontedEntries(alloc);
+    const buckets=[[0,7,'0–7 days'],[8,15,'8–15 days'],[16,30,'16–30 days'],[31,1e9,'30+ days']].map(([a,b,label],i)=>{
+      const es=open.filter(e=>{const d=aeDaysBetween(e.t.date,t);return d>=a&&d<=b;});
+      return{i,label,amount:aeR2(aeSum(es,e=>e.out)),count:es.length,ids:es.map(e=>e.t.id)};
+    });
+    // days to settle
+    const byId=new Map(fronted.map(x=>[x.id,x]));let wDays=0,wAmt=0;
+    recv.forEach(p=>(p.allocations||[]).forEach(a=>{const bill=byId.get(a.id),amt=Number(a.amt)||0;if(!bill||amt<=0)return;wDays+=Math.max(0,aeDaysBetween(bill.date,p.date))*amt;wAmt+=amt;}));
+    const settleUps=state.transactions.filter(x=>x.splitSettle&&!(x.allocations||[]).length&&x.settled).sort((a,b)=>a.date.localeCompare(b.date));
+    fronted.filter(x=>x.settled).forEach(x=>{
+      const rest=rec(x)-(alloc[x.id]||0);if(rest<=0.004)return;
+      const su=settleUps.find(s=>s.date>=x.date);if(!su)return;
+      wDays+=aeDaysBetween(x.date,su.date)*rest;wAmt+=rest;
+    });
+    const oldest=open.slice().sort((a,b)=>a.t.date.localeCompare(b.t.date))[0]||null;
+    const end=mkOf(to),first=aeFirstMK(),months=[];
+    for(let i=5;i>=0;i--){const m=shiftMK(end,-i);if(m>=first)months.push(m);}
+    const monthly=months.map(m=>{const r=mkRange(m),inR=x=>x.date>=r.from&&x.date<=r.to;
+      return{mk:m,fronted:aeR2(aeSum(fronted.filter(inR),rec)),recovered:aeR2(aeSum(recv.filter(inR),x=>x.amount))};});
+    return{totalFronted:aeR2(aeSum(fronted,rec)),recovered:aeR2(aeSum(recv,x=>x.amount)),
+      owedToYou:aeR2(sb.fronted+sb.paid),youOwe:aeR2(sb.owed+sb.received),net:aeR2(sb.net),
+      buckets,avgDays:wAmt>0?wDays/wAmt:null,oldest:oldest?{date:oldest.t.date,days:aeDaysBetween(oldest.t.date,t),out:aeR2(oldest.out),desc:oldest.t.desc||oldest.t.category}:null,
+      openCount:open.length,monthly,outById:Object.fromEntries(open.map(e=>[e.t.id,e.out]))};
+  });
+}

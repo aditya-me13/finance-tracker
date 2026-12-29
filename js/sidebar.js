@@ -90,20 +90,20 @@ function renderSidebar(){
   const bal=computeBal();
   const liquid=document.getElementById('sb-liquid-focus');
   if(liquid){
-    liquid.textContent=fmt(bal.liquid);
+    countTo(liquid,'sb-liquid',bal.liquid); // rolls to the new figure after a change (exact, to the paisa)
     liquid.style.color=bal.liquid>=0?'#86efac':'#fca5a5';
   }
   const msL=document.getElementById('ms-liquid'),msW=document.getElementById('ms-worth');
-  if(msL)msL.textContent=fmt(bal.liquid);
-  if(msW)msW.textContent=fmt(bal.netWorth);
+  if(msL)countTo(msL,'ms-liquid',bal.liquid);
+  if(msW)countTo(msW,'ms-worth',bal.netWorth);
   const nw=document.getElementById('sb-worth-secondary');
   if(nw){
-    nw.textContent=fmt(bal.netWorth);
+    countTo(nw,'sb-worth',bal.netWorth);
     nw.style.color=bal.netWorth>=0?'#f4f3f0':'#fecaca';
   }
   const inv=document.getElementById('sb-invest-secondary');
   if(inv){
-    inv.textContent=fmt(bal.investWorth);
+    countTo(inv,'sb-invested',bal.investWorth);
     inv.style.color='#f4f3f0';
   }
 

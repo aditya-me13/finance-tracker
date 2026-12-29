@@ -877,12 +877,15 @@ kbd{display:inline-block;min-width:21px;padding:2px 6px;border:1px solid #e7e5e4
 /* prices refreshing: the figures that depend on a price pulse until the new ones arrive */
 @keyframes pxPulse{to{opacity:.3}}
 @keyframes pxIn{from{opacity:.3}}
+/* Holdings and Combined tables share columns: 4 price, 6 value, 7 gain (Combined adds 8, XIRR) */
 #view-invest.px-loading #inv-stat-tiles .val,
-#view-invest.px-loading .inv-tbl:not(.inv-combined):not(.ical-list) tbody td:is(:nth-child(4),:nth-child(6),:nth-child(7)),
-#view-invest.px-loading .inv-tbl:not(.inv-combined):not(.ical-list) tfoot td:is(:nth-child(6),:nth-child(7)){animation:pxPulse .7s ease-in-out infinite alternate}
+#view-invest.px-loading .inv-tbl:not(.ical-list) tbody td:is(:nth-child(4),:nth-child(6),:nth-child(7)),
+#view-invest.px-loading .inv-combined tbody td:nth-child(8),
+#view-invest.px-loading .inv-tbl:not(.ical-list) tfoot td:is(:nth-child(6),:nth-child(7)){animation:pxPulse .7s ease-in-out infinite alternate}
 #view-invest.skel-out #inv-stat-tiles .val,
-#view-invest.skel-out .inv-tbl:not(.inv-combined):not(.ical-list) tbody td:is(:nth-child(4),:nth-child(6),:nth-child(7)),
-#view-invest.skel-out .inv-tbl:not(.inv-combined):not(.ical-list) tfoot td:is(:nth-child(6),:nth-child(7)){animation:pxIn .45s ease-out}
+#view-invest.skel-out .inv-tbl:not(.ical-list) tbody td:is(:nth-child(4),:nth-child(6),:nth-child(7)),
+#view-invest.skel-out .inv-combined tbody td:nth-child(8),
+#view-invest.skel-out .inv-tbl:not(.ical-list) tfoot td:is(:nth-child(6),:nth-child(7)){animation:pxIn .45s ease-out}
 .hold-hint{font-size:.7rem;color:var(--text-muted);text-align:right;margin-top:6px}
 
 /* ── Command palette (js/palette.js) ────────────────────────── */
@@ -912,3 +915,21 @@ kbd{display:inline-block;min-width:21px;padding:2px 6px;border:1px solid #e7e5e4
 /* reduced motion cuts transitions short; the hold fill is a progress bar, not movement, so it keeps its pace
    (otherwise it would look finished long before the hold is) */
 @media(prefers-reduced-motion:reduce){.hold.holding::before{transition-duration:var(--hold-ms,1.1s)!important}}
+
+/* ── Daily polish ───────────────────────────────────────────── */
+/* new entries: slide in, then a highlight that fades into the row's own background */
+@keyframes txnIn{from{opacity:0;transform:translateY(-6px)}}
+@keyframes txnGlow{0%,35%{background-color:#fef3c7}}
+.txnrow.txn-new{animation:txnIn .35s cubic-bezier(.2,.8,.3,1),txnGlow 1.8s ease}
+/* category budget bars grow from their last size (barFrom) */
+.cb-past,.cb-mark{transition:left .4s ease}
+/* Undo toast: a ring runs down over the time left; pointing at the toast pauses it */
+#toast-action:not(.hidden){display:inline-flex;align-items:center;gap:5px}
+.toast-ring{flex-shrink:0;transform:rotate(-90deg)}
+.toast-ring circle{fill:none;stroke-width:2.4}
+.tr-bg{stroke:rgba(147,197,253,.25)}
+.tr-fg{stroke:#93c5fd;stroke-linecap:round;stroke-dasharray:50.27;stroke-dashoffset:0;animation:ringDown var(--ring-ms,5s) linear forwards}
+@keyframes ringDown{to{stroke-dashoffset:50.27}}
+#toast.paused .tr-fg{animation-play-state:paused}
+/* the ring shows time left, not movement: keep its pace with reduce motion on */
+@media(prefers-reduced-motion:reduce){#toast .tr-fg{animation-duration:var(--ring-ms,5s)!important}}

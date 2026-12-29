@@ -123,3 +123,43 @@ function endSkeleton(el,cls='loading'){
   el.classList.remove(cls);el.classList.add('skel-out');
   clearTimeout(el._skelT);el._skelT=setTimeout(()=>el.classList.remove('skel-out'),700);
 }
+
+/* ── Numbers that roll to their new value (liquid cash, net worth, invested, budget spent) ──
+   key: a stable name per figure. Shown exactly, to the paisa (fmt), while rolling and at the end. The first
+   value, and any change while loading, in a background tab or with reduce motion on, is set straight away.
+   Ends on the exact figure even if frames pause. */
+const _countLast=new Map();
+const _reduceMotion=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+function countTo(el,key,v){
+  if(!el)return;
+  v=Number(v)||0;
+  const prev=_countLast.get(key);_countLast.set(key,v);
+  cancelAnimationFrame(el._countRaf);clearTimeout(el._countEnd);
+  const done=()=>{cancelAnimationFrame(el._countRaf);el.textContent=fmt(v);el.classList.remove('counting','count-up','count-down');};
+  if(prev===undefined||Math.abs(prev-v)<0.5||_reduceMotion()||document.hidden||document.querySelector('.shell.loading')){done();return;}
+  const t0=performance.now(),dur=Math.min(900,420+Math.log10(Math.abs(v-prev)+1)*70);
+  el.classList.remove('count-up','count-down');el.classList.add('counting',v>prev?'count-up':'count-down');
+  const step=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=fmt(Math.round((prev+(v-prev)*e)*100)/100);if(k<1)el._countRaf=requestAnimationFrame(step);else done();};
+  el._countRaf=requestAnimationFrame(step);
+  el._countEnd=setTimeout(done,dur+150);
+}
+
+/* ── New entries slide into the log with a short highlight ── */
+function flashNewTxns(ids){
+  (ids||[]).forEach(id=>{
+    const row=document.querySelector(`#txn-list .txnrow[data-id="${CSS.escape(id)}"]`);if(!row)return;
+    row.classList.remove('txn-new');void row.offsetWidth;row.classList.add('txn-new');
+    setTimeout(()=>row.classList.remove('txn-new'),1900);
+  });
+}
+
+/* ── A bar that is drawn again grows from its last size instead of appearing at the new one ──
+   key: a stable name for the bar; works for width (fills) and left (markers). */
+const _barLast=new Map();
+function barFrom(el,key){
+  if(!el)return;
+  const to={w:el.style.width,l:el.style.left},from=_barLast.get(key);_barLast.set(key,to);
+  if(!from||(from.w===to.w&&from.l===to.l))return;
+  el.style.transition='none';el.style.width=from.w;el.style.left=from.l;void el.offsetWidth;
+  el.style.transition='';el.style.width=to.w;el.style.left=to.l;
+}

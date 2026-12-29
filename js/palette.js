@@ -97,7 +97,7 @@ function cmdRender(){
   const list=document.getElementById('cmd-list');let html='',last='';
   _cmdItems.forEach((it,i)=>{
     if(it.group!==last){html+=`<div class="cmd-group" role="presentation">${esc(it.group)}</div>`;last=it.group;}
-    const right=it.amt!==undefined?`<span class="cmd-amt num" style="color:${it.type==='income'||it.type==='divest'?'#166534':it.type==='expense'?'#dc2626':'#57534e'}">${anINRs(it.amt)}</span>`:it.keys?`<kbd>${esc(it.keys)}</kbd>`:'';
+    const right=it.amt!==undefined?`<span class="cmd-amt num" style="color:${it.type==='income'||it.type==='divest'?'#166534':it.type==='expense'?'#dc2626':'#57534e'}">${fmt(it.amt)}</span>`:it.keys?`<kbd>${esc(it.keys)}</kbd>`:'';
     html+=`<div class="cmd-item${i===_cmdActive?' on':''}" role="option" id="cmd-opt-${i}" aria-selected="${i===_cmdActive}" data-i="${i}">
       <span class="cmd-lbl">${cmdMark(it.label,q)}${it.sub?`<small>${esc(it.sub)}</small>`:''}</span>${right}</div>`;
   });

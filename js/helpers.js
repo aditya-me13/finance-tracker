@@ -48,6 +48,27 @@ function monthsInRange(from,to){
   return Math.round(n*1000)/1000;
 }
 const fmt=n=>'₹'+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* Rounded amounts: used ONLY on the Analytics page (whole rupees with Indian grouping, ₹48,100, the exact
+   amount on hover). Everywhere else (transactions, bank balances, card dues, budgets, investments, the
+   sidebar) amounts stay exact to the paisa with fmt. */
+const fmtN=(n,d=0)=>Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtX=v=>{const n=Number(v)||0;return`${n<-0.004?'−':''}${fmt(Math.abs(n))}`;}; // exact, with a proper minus
+const fmtR=v=>{const n=Math.round(Number(v)||0);return`${n<0?'−':''}₹${fmtN(Math.abs(n))}`;};
+/* Short Indian units where space is tight: ₹950 · ₹4.5K · ₹61K · ₹4.35L · ₹1.2Cr (half-up rounding) */
+function fmtK(v){
+  const n=Number(v)||0,a=Math.abs(n),s=n<0&&a>=0.5?'−':'';
+  const units=[[1e7,'Cr'],[1e5,'L'],[1e3,'K']];
+  let i=units.findIndex(([u])=>a>=u);
+  if(i<0)return Math.round(a)>=1000?`${s}₹1K`:`${s}₹${Math.round(a)}`;
+  for(;;){
+    const[u,suf]=units[i],x=a/u,d=suf==='K'?(x<10?1:0):(x<10?2:x<100?1:0),r=Math.round(a*10**d/u)/10**d;
+    if(i>0&&r*u>=units[i-1][0]){i--;continue;} // ₹99,990 → ₹1L, not ₹100K
+    return`${s}₹${r.toLocaleString('en-IN',{maximumFractionDigits:d})}${suf}`;
+  }
+}
+const _roundedAway=v=>Math.abs(Math.round(Number(v)||0)-(Number(v)||0))>0.004;
+const inrR=v=>`<span class="num"${_roundedAway(v)?` title="${fmtX(v)}"`:''}>${fmtR(v)}</span>`; // HTML: rounded, exact on hover
+const inrK=v=>`<span class="num" title="${fmtX(v)}">${fmtK(v)}</span>`;
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const ordSuffix=n=>{const v=n%100;return(v>=11&&v<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th');};
 const dateToStr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -83,21 +104,33 @@ const isSpend=t=>t.type==='expense'&&!t.splitSettle&&!t.forOthers;
 const isForOthers=t=>t.type==='expense'&&!!t.forOthers;
 
 /* ── Toast ────────────────────────────────────────────────── */
-let _tt;
+/* With an action (Undo), a ring on the button runs down over the time left; pointing at or focusing the
+   toast pauses it, so there's time to decide. */
+let _tt=null,_ttLeft=0,_ttStart=0;
+function _toastHide(){const el=document.getElementById('toast');_tt=null;el.classList.add('hiding');setTimeout(()=>{if(el.classList.contains('hiding'))el.classList.add('hidden');},200);}
 function toast(msg,ms=2400,action=null){
   const el=document.getElementById('toast');document.getElementById('toast-msg').textContent=msg;
   const actionBtn=document.getElementById('toast-action');
   if(action&&actionBtn){
-    actionBtn.textContent=action.label;
+    actionBtn.innerHTML=`<svg class="toast-ring" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" class="tr-bg"/><circle cx="10" cy="10" r="8" class="tr-fg"/></svg><span></span>`;
+    actionBtn.lastChild.textContent=action.label;
+    actionBtn.style.setProperty('--ring-ms',ms+'ms');
     actionBtn.classList.remove('hidden');
-    actionBtn.onclick=()=>{clearTimeout(_tt);el.classList.add('hidden');action.onClick();}; // onClick may show its own toast, so hide first
+    actionBtn.onclick=()=>{clearTimeout(_tt);_tt=null;el.classList.add('hidden');action.onClick();}; // onClick may show its own toast, so hide first
   }else if(actionBtn){
     actionBtn.classList.add('hidden');
     actionBtn.onclick=null;
   }
-  el.classList.remove('hidden','hiding');clearTimeout(_tt);
-  _tt=setTimeout(()=>{el.classList.add('hiding');setTimeout(()=>el.classList.add('hidden'),200);},ms);
+  el.classList.remove('hidden','hiding','paused');clearTimeout(_tt);
+  _ttLeft=ms;_ttStart=Date.now();_tt=setTimeout(_toastHide,ms);
 }
+(function(){
+  const el=document.getElementById('toast');if(!el)return;
+  const pause=()=>{if(!_tt)return;clearTimeout(_tt);_tt=null;_ttLeft=Math.max(600,_ttLeft-(Date.now()-_ttStart));el.classList.add('paused');};
+  const resume=()=>{if(_tt||!el.classList.contains('paused')||el.matches(':hover')||el.contains(document.activeElement))return;el.classList.remove('paused');_ttStart=Date.now();_tt=setTimeout(_toastHide,_ttLeft);};
+  el.addEventListener('mouseenter',pause);el.addEventListener('focusin',pause);
+  el.addEventListener('mouseleave',()=>setTimeout(resume,0));el.addEventListener('focusout',()=>setTimeout(resume,0));
+})();
 /* Generic "Deleted. Undo?" pattern — the item is already removed & saved;
    restoreFn puts it back if the user clicks Undo within the toast window. */
 function showUndoToast(msg,restoreFn){

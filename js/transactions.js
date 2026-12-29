@@ -438,7 +438,7 @@ function submitExpense(){
   document.getElementById('e-amt').value='';document.getElementById('e-desc').value='';document.getElementById('e-spread').value='1';
   document.getElementById('e-others-toggle').checked=false;toggleForOthers();
   resetSplitPanel();resetRecurToggle('expense');resetTagInputs();
-  rebuildAll();toast(isSplit?'Shared expense logged':forOthers?'Logged · not counted in your spending':'Expense logged');
+  rebuildAll();btnDone(document.querySelector('#form-expense .ef-submit'),'Added');toast(isSplit?'Shared expense logged':forOthers?'Logged · not counted in your spending':'Expense logged');
 }
 function submitIncome(){
   const amt=Number(document.getElementById('i-amt').value),date=document.getElementById('i-date').value;
@@ -460,7 +460,7 @@ function submitIncome(){
   rememberLastEntry('income',{acType:dt,inst:di,category:selIncCat,date});
   saveState();document.getElementById('i-amt').value='';document.getElementById('i-desc').value='';document.getElementById('i-spread').value='1';
   resetRecurToggle('income');resetTagInputs();updateMoreOptsSummary('income');
-  rebuildAll();toast(dt==='cc'?'Income recorded — card due reduced':'Income recorded');
+  rebuildAll();btnDone(document.querySelector('#form-income .ef-submit'),'Added');toast(dt==='cc'?'Income recorded — card due reduced':'Income recorded');
 }
 function submitTransfer(){
   const amt=Number(document.getElementById('t-amt').value),date=document.getElementById('t-date').value;
@@ -472,7 +472,7 @@ function submitTransfer(){
   state.transactions.push({id:uid(),date,type:'transfer',amount:amt,fromKey:from,toKey:to,note});
   rememberLastEntry('transfer',{from,to,date});
   saveState();document.getElementById('t-amt').value='';document.getElementById('t-note').value='';
-  rebuildAll();toast('Transfer recorded');
+  rebuildAll();btnDone(document.querySelector('#form-transfer .ef-submit'),'Recorded');toast('Transfer recorded');
 }
 
 

@@ -23,14 +23,15 @@ function importData(ev){
       try{normalizeState();}catch(err){state=live;throw err;}
       state=live;
     }catch{toast('Import failed: invalid file');return;}
-    prepConfirm('Replace all data?','Replace data','warn');
+    prepConfirm('Replace all data?','Hold to replace data','warn');
     document.getElementById('confirm-body').textContent=
-      `Replace ALL current data with this file (${imp.transactions.length} transactions, ${imp.banks.length} banks, ${imp.cards.length} cards)? A backup of your current data will be downloaded first.`;
-    document.getElementById('confirm-ok-btn').onclick=()=>{
+      `Replace ALL current data with this file (${imp.transactions.length} transactions, ${imp.banks.length} banks, ${imp.cards.length} cards)? A backup of your current data will be downloaded first. Press and hold the button to go ahead.`;
+    // can't be undone (a backup downloads first): hold the button rather than click it
+    holdToConfirm(document.getElementById('confirm-ok-btn'),()=>{
       exportData();
       state=imp;normalizeState();saveState();rebuildAll();
       closeModal('modal-confirm');toast('Data imported');
-    };
+    });
     openModal('modal-confirm');
   });
   ev.target.value='';

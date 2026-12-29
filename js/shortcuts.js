@@ -13,7 +13,7 @@ const SHORTCUTS=[
   {group:'View',items:[
     [['S'],'Show / hide sidebar',`also ${SC_MOD}+B`],[['D'],'Dark / light mode'],[['C'],'Calculator'],[['R'],'Refresh prices','Investments']]},
   {group:'Anywhere',items:[
-    [['?'],'Keyboard shortcuts'],[['Esc'],'Close a dialog or panel'],[[`${SC_MOD}+Z`],'Undo the last change']]},
+    [[`${SC_MOD}+K`],'Search pages, actions, entries','the command palette'],[['?'],'Keyboard shortcuts'],[['Esc'],'Close a dialog or panel'],[[`${SC_MOD}+Z`],'Undo the last change']]},
 ];
 
 function isTypingContext(el){
@@ -77,6 +77,15 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(closeTopModal()||(typeof closeAnDrill==='function'&&closeAnDrill()))e.preventDefault();
     return;
+  }
+  // Ctrl/Cmd+K: the command palette, from anywhere (also while typing); again closes it
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==='k'||e.key==='K')){
+    if(scSignedOut()||typeof openCmd!=='function')return;
+    e.preventDefault();if(e.repeat)return;
+    const m=document.getElementById('modal-cmd');
+    if(m&&!m.classList.contains('hidden')){closeModal('modal-cmd');return;}
+    if(anyModalOpen())return;
+    openCmd();return;
   }
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==='b'||e.key==='B')){
     if(scSignedOut()||anyModalOpen())return;

@@ -153,7 +153,7 @@ const _CONFIRM_ICONS={
 };
 function prepConfirm(title,okLabel,tone='danger'){
   document.getElementById('confirm-title').textContent=title;
-  const ok=document.getElementById('confirm-ok-btn');ok.textContent=okLabel;
+  const ok=document.getElementById('confirm-ok-btn');if(typeof holdRelease==='function')holdRelease(ok);ok.onclick=null;ok.textContent=okLabel;
   document.getElementById('confirm-icon').className='confirm-icon '+tone;
   document.getElementById('confirm-icon-path').setAttribute('d',_CONFIRM_ICONS[tone]||_CONFIRM_ICONS.danger);
 }
@@ -196,9 +196,11 @@ function openModal(id){
   if(!el.hasAttribute('aria-labelledby')&&!el.hasAttribute('aria-label')){
     const h=el.querySelector('h3');if(h){if(!h.id)h.id=id+'-title';el.setAttribute('aria-labelledby',h.id);}
   }
-  _modalReturnFocus.push({id,el:document.activeElement});
+  const trigger=document.activeElement;
+  _modalReturnFocus.push({id,el:trigger});
   clearErrorsIn(el);
   el.classList.remove('hidden');
+  if(typeof originFor==='function')originFor(el,trigger); // grow out of the button that opened it
   const first=el.querySelector('input:not([type=hidden]),select,textarea,button.btn-p');
   if(first&&first.focus)setTimeout(()=>first.focus(),30);
 }

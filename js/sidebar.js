@@ -413,6 +413,7 @@ function openSettleModal(){
   document.getElementById('settle-hint').textContent=Math.abs(net)>0.004
     ?'This will record the net amount as an income/expense in the selected account and mark all outstanding split entries as settled.'
     :'This will just mark all outstanding split entries as settled — no money needs to move.';
+  holdToConfirm(document.getElementById('settle-ok-btn'),confirmSettle); // marks every split settled: hold, don't click
   openModal('modal-settle');
 }
 

@@ -912,8 +912,10 @@ async function refreshAllPrices(){
   const holdings=state.investments.holdings;
   if(!holdings.length){toast('No holdings to refresh');return;}
   const btn=document.getElementById('refresh-prices-btn');
-  if(btn){btn.disabled=true;btn.textContent='Refreshing…';}
-  let ok=0,fail=0,manual=0,lookups=0;
+  const view=document.getElementById('view-invest');
+  if(btn){btn.disabled=true;btnProgress(btn,0,'Refreshing…');}
+  if(view)view.classList.add('px-loading'); // price-based figures pulse until the new prices land
+  let ok=0,fail=0,manual=0,lookups=0,done=0;
   try{
     // Holdings of the same fund/stock (e.g. one per monthly SIP purchase) share a scheme code or
     // symbol: look each one up once, in small parallel batches, and give every holding that result.
@@ -933,6 +935,7 @@ async function refreshAllPrices(){
     const lookup=async([k,g])=>{
       try{results.set(k,{price:g.src==='mf'?await fetchMFNav(g.code):await fetchStockPrice(g.code),at:Date.now()});}
       catch(e){results.set(k,{error:(e&&e.message)||'Lookup failed',at:Date.now()});}
+      done++;if(btn)btnProgress(btn,done/groups.size,`Refreshing ${done}/${groups.size}`); // the button fills as lookups finish
     };
     const entries=[...groups];
     for(let i=0;i<entries.length;i+=4)await Promise.all(entries.slice(i,i+4).map(lookup));
@@ -945,7 +948,8 @@ async function refreshAllPrices(){
     state.investments.lastPriceRefresh={at:Date.now(),ok,fail,manual};
     saveState({undo:false});rebuildAll();
   }finally{
-    if(btn){btn.disabled=false;btn.textContent='↻ Refresh Prices';}
+    if(btn){btn.disabled=false;btnProgressEnd(btn);btn.textContent='↻ Refresh Prices';}
+    if(view)endSkeleton(view,'px-loading');
   }
   toast(`Updated ${ok} holding${ok===1?'':'s'} from ${lookups} price lookup${lookups===1?'':'s'}`+(fail?`, ${fail} failed`:'')+(manual?`, ${manual} manual`:'')+(fail?' — see the list above the table':''),3600);
 }

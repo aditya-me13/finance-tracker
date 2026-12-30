@@ -52,8 +52,9 @@ function scrollToAccounts(){
   const sb=document.getElementById('sidebar');
   if(sb)sb.scrollIntoView({behavior:'smooth',block:'start'});
 }
-/* Mobile quick-add: jump to the entry form and focus the amount */
+/* Mobile + button: opens Quick add (type or say an entry); without it, jumps to the expense form */
 function quickAdd(){
+  if(typeof qaOpen==='function'&&document.getElementById('modal-qa')){qaOpen();return;}
   switchView('dashboard');
   setTxn('expense');
   const f=document.getElementById('form-expense');

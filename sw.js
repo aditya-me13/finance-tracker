@@ -1,4 +1,4 @@
-const CACHE_NAME='finance-tracker-v47';
+const CACHE_NAME='finance-tracker-v49';
 const APP_SHELL=[
   './',
   './index.html',
@@ -15,6 +15,9 @@ const APP_SHELL=[
   './js/sidebar.js',
   './js/investments.js',
   './js/transactions.js',
+  './js/qe-model.js',
+  './js/qe-engine.js',
+  './js/quick-add.js',
   './js/views.js',
   './js/budget.js',
   './js/calculator.js',
@@ -75,6 +78,9 @@ self.addEventListener('activate',e=>{
 self.addEventListener('fetch',e=>{
   const url=new URL(e.request.url);
   if(e.request.method!=='GET')return;
+  // The on-device category model's library and runtime (several MB): left to the browser's own cache, so an app
+  // update (which clears this cache) doesn't download them again. The model files are kept by the library itself.
+  if(url.hostname==='cdn.jsdelivr.net'&&url.pathname.startsWith('/npm/@huggingface/'))return;
   if(CDN_HOSTS.includes(url.hostname)&&(url.hostname!=='www.gstatic.com'||url.pathname.startsWith('/firebasejs/'))){
     e.respondWith(caches.match(e.request,{ignoreVary:true}).then(hit=>hit||fetch(e.request).then(resp=>{
       if(resp&&(resp.ok||resp.type==='opaque')){const copy=resp.clone();caches.open(CACHE_NAME).then(c=>c.put(e.request,copy));}

@@ -9,7 +9,7 @@ const SHORTCUTS=[
     [['←','→'],'Previous / next month','Dashboard · a year in financial-year view'],
     [['Y'],'Month ↔ financial year','Dashboard']]},
   {group:'Add & find',items:[
-    [['N'],'New expense'],[['I'],'New income'],[['T'],'New transfer'],[['/'],'Search transactions']]},
+    [['Q'],'Type or say an entry','"450 coffee hdfc yesterday"'],[['N'],'New expense'],[['I'],'New income'],[['T'],'New transfer'],[['/'],'Search transactions']]},
   {group:'View',items:[
     [['S'],'Show / hide sidebar',`also ${SC_MOD}+B`],[['D'],'Dark / light mode'],[['C'],'Calculator'],[['R'],'Refresh prices','Investments']]},
   {group:'Anywhere',items:[
@@ -127,6 +127,7 @@ document.addEventListener('keydown',e=>{
     '1':()=>switchView('dashboard'),'2':()=>switchView('invest'),'3':()=>switchView('analytics'),
     '[':()=>scTab(-1),']':()=>scTab(1),
     'y':()=>{if(activeView!=='dashboard')return false;setViewMode(viewMode==='fy'?'month':'fy');},
+    'q':()=>{if(typeof qaOpen!=='function')return false;qaOpen();},
     'n':()=>scAdd('expense'),'i':()=>scAdd('income'),'t':()=>scAdd('transfer'),
     '/':()=>{switchView('dashboard');switchTab('log');const s=document.getElementById('txn-filter-search');if(s)s.focus();},
     's':()=>toggleSidebar(),'d':()=>toggleTheme(),'c':()=>scCalc(),

@@ -5,6 +5,7 @@ A personal finance tracker that runs in the browser as an installable app (a PWA
 ## What it does
 
 - **Expenses, income and transfers** across bank accounts, credit cards and cash, with categories and tags
+- **Quick add**: type or say an entry the way you'd say it ("swiggy 439 yesterday on icici card, split with a friend") and it fills in the form for you. If something's missing it asks. It all runs on your device; an optional 34 MB model, downloaded once, helps pick categories
 - **Budgets** for the whole month or per category, and a weekly view
 - **Credit cards** with due-date reminders, auto-debit and overdue alerts
 - **Loans and EMIs**, plus **recurring payments** that are logged automatically, with reminders before each one
@@ -31,6 +32,7 @@ Plain JavaScript, HTML and CSS · Chart.js · Firebase (sign-in and data sync)
 
 | Key | Action |
 |---|---|
+| `Q` | Quick add: type or say an entry |
 | `N` | New expense |
 | `/` | Search transactions |
 | `Ctrl/Cmd + B` | Show / hide the sidebar |

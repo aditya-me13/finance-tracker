@@ -933,3 +933,81 @@ kbd{display:inline-block;min-width:21px;padding:2px 6px;border:1px solid #e7e5e4
 #toast.paused .tr-fg{animation-play-state:paused}
 /* the ring shows time left, not movement: keep its pace with reduce motion on */
 @media(prefers-reduced-motion:reduce){#toast .tr-fg{animation-duration:var(--ring-ms,5s)!important}}
+
+/* ── Quick entry: type or say an entry (js/quick-entry.js) ──── */
+.qe{margin-bottom:12px}
+.qe-bar{display:flex;align-items:center;gap:7px;border:1.5px solid #e7e5e4;border-radius:10px;padding:3px 3px 3px 10px;background:#fff;transition:border-color .15s,box-shadow .15s}
+.qe-bar:focus-within{border-color:#a8a29e;box-shadow:0 0 0 3px rgba(168,162,158,.12)}
+.qe-ico{flex-shrink:0;color:#a8a29e}
+.qe-bar input,.qe-bar input:focus{flex:1;min-width:0;border:none!important;background:none;font-size:.84rem;padding:7px 0;outline:none;box-shadow:none;color:#1c1917}
+.qe-mic{width:34px;height:34px;flex-shrink:0;border-radius:8px;border:none;background:#f4f3f0;color:#57534e;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.qe-mic:hover{background:#e7e5e4;color:#1c1917}
+.qe-mic.on{background:#ef4444;color:#fff;animation:qePulse 1.2s ease-in-out infinite}
+@keyframes qePulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.45)}50%{box-shadow:0 0 0 7px rgba(239,68,68,0)}}
+.qe-hint{font-size:.68rem;color:var(--text-muted);margin:5px 2px 0;line-height:1.4}
+.qe-hint.bad{color:#dc2626}
+.qe-prev{margin-top:8px;padding:10px;border:1px solid #f0eeec;border-radius:11px;background:#faf9f7;display:flex;flex-direction:column;gap:8px;animation:popIn .18s cubic-bezier(.2,.8,.3,1)}
+.qe-chips{display:flex;flex-wrap:wrap;gap:6px}
+.qe-chip{display:inline-flex;align-items:center;gap:3px;min-height:30px;padding:0 6px 0 9px;border-radius:99px;background:#fff;border:1px solid #e7e5e4;font-size:.78rem;color:#292524;max-width:100%}
+.qe-chip select,.qe-chip input,.qe-split select,.qe-split input{border:none!important;background:none;font:inherit;color:inherit;padding:2px 2px;outline:none;box-shadow:none!important;min-width:0}
+.qe-chip select{max-width:170px;cursor:pointer;appearance:auto}
+.qe-chip input[type=date]{font-family:'DM Mono',monospace;font-size:.74rem;max-width:132px}
+.qe-chip input[data-f=amount]{font-family:'DM Mono',monospace;font-weight:600;max-width:110px}
+.qe-chip:focus-within,.qe-split:focus-within{border-color:#a8a29e}
+.qe-chip.warn,.qe-split.warn{border-color:#f59e0b;background:#fffbeb;color:#92400e}
+.qe-k{font-size:.62rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+.qe-how{font-size:.58rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;opacity:.65;margin-right:2px}
+.qe-type.qe-expense{background:#fff1f2;color:#be123c;border-color:#fecdd3}
+.qe-type.qe-income{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+.qe-type.qe-transfer{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.qe-type select{font-weight:600}
+.qe-desc{flex:1 1 150px}.qe-desc input{width:100%}
+.qe-split{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:5px 6px 5px 10px;border-radius:9px;background:#fff;border:1px solid #e7e5e4;font-size:.76rem;color:#57534e}
+.qe-split input{font-family:'DM Mono',monospace;font-weight:600;width:70px}
+.qe-x{margin-left:auto;width:22px;height:22px;border-radius:50%;border:none;background:#f4f3f0;color:#78716c;cursor:pointer;font-size:.9rem;line-height:1}
+.qe-acts{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.qe-need{margin-right:auto;font-size:.7rem;color:#b45309}
+@media(max-width:600px){.qe-bar input{font-size:16px}.qe-chip{min-height:34px}.qe-acts .btn-p,.qe-acts .btn-g{flex:1}}
+/* quick entry: the follow-up conversation and the on-device model */
+.qe-ico.smart{color:#7c3aed}
+.qe-offer{display:inline;color:#57534e}
+.qe-offer .btn-link{padding:0 4px;font-size:.68rem;color:#1d4ed8}
+.qe-chat{margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.qe-msg{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;max-width:92%;padding:7px 10px;border-radius:12px;font-size:.78rem;line-height:1.4}
+.qe-you{align-self:flex-end;background:#1c1917;color:#fff;border-bottom-right-radius:4px}
+.qe-app{align-self:flex-start;background:#f4f3f0;color:#292524;border-bottom-left-radius:4px}
+.qe-bot{color:#7c3aed;font-size:.75rem}
+.qe-opts{display:flex;flex-wrap:wrap;gap:5px;width:100%;margin-top:2px}
+.qe-opt{padding:4px 10px;border-radius:99px;border:1px solid #d6d3d1;background:#fff;color:#292524;font:500 .74rem 'DM Sans',sans-serif;cursor:pointer}
+.qe-opt:hover,.qe-opt:focus-visible{border-color:#1c1917}
+
+/* ── Quick add pop-up (js/quick-add.js, v4.1.0) ─────────────── */
+.qa-open{display:flex;align-items:center;gap:8px;width:100%;margin-bottom:12px;padding:10px 12px;border:1.5px dashed #d6d3d1;border-radius:10px;background:#faf9f7;color:#78716c;font:500 .82rem 'DM Sans',sans-serif;cursor:pointer;text-align:left}
+.qa-open:hover,.qa-open:focus-visible{border-color:#a8a29e;color:#1c1917;background:#fff}
+.qa-open span{flex:1;min-width:0}
+.qa-open-ico{color:#7c3aed;flex-shrink:0}
+@media(hover:none){.qa-open kbd{display:none}}
+.mb.qa-box{max-width:560px;padding:0;display:flex;flex-direction:column;max-height:min(720px,86vh);overflow:hidden;transition:transform .2s ease}
+.qa-head{display:flex;align-items:flex-start;gap:10px;padding:16px 16px 8px;position:relative}
+.qa-title{flex:1;min-width:0}
+.qa-title h3{font-weight:600;font-size:.93rem}
+.qa-sub{display:block;font-size:.72rem;color:var(--text-muted);margin-top:1px}
+.qa-grab{display:none}
+.qa-body{flex:1;min-height:0;overflow-y:auto;padding:0 16px;display:flex;flex-direction:column;gap:8px}
+.qa-body .qe-chat{max-height:none;overflow:visible;margin-top:2px}
+.qa-body .qe-prev{margin:0 0 8px}
+.qa-box .qe{margin:0;padding:10px 16px 14px;border-top:1px solid #f0eeec;background:#fff}
+/* phones: a bottom sheet you can swipe down, kept above the keyboard */
+@keyframes sheetIn{from{transform:translateY(100%)}to{transform:none}}
+@media(max-width:600px){
+  .mo.mo-sheet{align-items:flex-end;padding:0}
+  .mo-sheet .mb.qa-box{max-width:none;width:100%;border-radius:18px 18px 0 0;max-height:calc(92vh - var(--kb,0px));max-height:calc(92dvh - var(--kb,0px));margin-bottom:var(--kb,0px)}
+  .mo-sheet:not(.hidden) .mb.qa-box,.mo-sheet:not(.hidden) .mb.qa-box.from-origin{animation:sheetIn .26s cubic-bezier(.2,.8,.3,1)}
+  .qa-grab{display:block;position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#d6d3d1}
+  .qa-head{padding-top:20px;touch-action:none;cursor:grab}
+  .qa-box .qe{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+}
+/* the form after "Fill the form": what was filled glows briefly; what's missing stays marked until touched */
+@keyframes qaFilled{0%,45%{box-shadow:0 0 0 3px rgba(124,58,237,.4)}100%{box-shadow:0 0 0 0 rgba(124,58,237,0)}}
+.qa-filled{animation:qaFilled 1.8s ease;border-radius:9px}
+.qa-need{box-shadow:0 0 0 2px #f59e0b!important;border-radius:9px}

@@ -17,6 +17,7 @@ function cmdCommands(){
   add('Go to','Investments',()=>switchView('invest'),{keys:'2',kw:'holdings portfolio stocks mutual funds'});
   add('Go to','Analytics',()=>switchView('analytics'),{keys:'3',kw:'charts reports'});
   AN_TABS.forEach(t=>add('Go to',`Analytics › ${CMD_TAB_NAME[t]}`,()=>{switchView('analytics');setAnTab(t);},{kw:'tab'}));
+  add('Add','Quick add: type or say an entry',()=>qaOpen(),{keys:'Q',kw:'voice speak sentence quick'});
   add('Add','New expense',()=>scAdd('expense'),{keys:'N',kw:'spend pay add'});
   add('Add','New income',()=>scAdd('income'),{keys:'I',kw:'salary receive add'});
   add('Add','New transfer',()=>scAdd('transfer'),{keys:'T',kw:'move card bill add'});
@@ -37,6 +38,7 @@ function cmdCommands(){
   add('View','Dark / light mode',()=>toggleTheme(),{keys:'D',kw:'theme night'});
   add('View','Calculator',()=>scCalc(),{keys:'C',kw:'calc'});
   add('View','Keyboard shortcuts',()=>openShortcutsHelp(),{keys:'?',kw:'help keys'});
+  if(typeof qmPref==='function')add('View',qmPref()==='on'?'Turn off smart categories (on-device model)':`Turn on smart categories (on-device model, ${QM_MB} MB once)`,()=>{qmSetPref(qmPref()==='on'?'off':'on');toast(qmPref()==='on'?'Getting the category model ready…':'Smart categories off');},{kw:'ai model quick entry category download offline'});
   CMD_CARDS.forEach(([id,title,tab,kw])=>add('Analytics cards',title,()=>cmdShowCard(id,tab),{kw:`analytics ${CMD_TAB_NAME[tab]} ${kw||''}`,card:true}));
   return L;
 }
@@ -74,6 +76,14 @@ function cmdTxnMatches(q){
     .map(t=>({group:'Transactions',label:t.desc||t.name||t.note||t.category||CMD_TXN_TYPES[t.type],
       sub:`${CMD_TXN_TYPES[t.type]}${t.category&&(t.desc||t.name)?' · '+t.category:''} · ${fmtDMY(t.date)}`,amt:Number(t.amount)||0,type:t.type,run:()=>cmdShowTxn(t.id)}));
 }
+/* "450 coffee hdfc yesterday": the top result opens Quick add with it (js/quick-add.js), to check before it fills the form */
+function cmdEntryItem(q){
+  if(typeof qeParse!=='function'||!q||!qeLooksLikeEntry(q))return[];
+  const p=qeParse(q);if(!(p.amount>0))return[];
+  const informative=p.category||p.account||p.desc||p.type!=='expense'||p.split;if(!informative)return[];
+  const bits=[fmt(p.amount),p.type==='transfer'?`${qeAcctName(p.from)||'?'} → ${qeAcctName(p.to)||'?'}`:p.category||'',p.type!=='transfer'&&p.account?qeAcctName(p.account):'',p.dateWord||'',p.type!=='transfer'&&p.spread>1?`over ${p.spread} months`:''].filter(Boolean);
+  return[{group:'Add',label:`Add ${p.type} · ${bits.join(' · ')}`,sub:p.desc?`"${p.desc}"${p.missing.length?` · needs ${p.missing.join(', ')}`:''}`:p.missing.length?`needs ${p.missing.join(', ')}`:'Opens Quick add to check, then fills the form',run:()=>qaOpen(q)}];
+}
 let _cmdItems=[],_cmdActive=0;
 function cmdSearch(q){
   const words=q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -84,7 +94,7 @@ function cmdSearch(q){
   else cmds=all.map((c,i)=>{const s=`${c.label} ${c.group} ${c.kw}`.toLowerCase();if(!words.every(w=>s.includes(w)))return null;
       const l=c.label.toLowerCase();return{c,score:l.startsWith(ql)?0:l.split(/[\s›(/]+/).some(w=>w.startsWith(words[0]))?1:2,i};})
     .filter(Boolean).sort((a,b)=>a.score-b.score||a.i-b.i).map(x=>x.c);
-  return cmds.slice(0,words.length?12:40).concat(cmdTxnMatches(q.trim()));
+  return cmdEntryItem(q.trim()).concat(cmds.slice(0,words.length?12:40),cmdTxnMatches(q.trim()));
 }
 function cmdMark(label,q){
   const l=esc(label),w=q.trim().split(/\s+/)[0];if(!w)return l;

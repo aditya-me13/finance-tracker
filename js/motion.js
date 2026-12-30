@@ -163,3 +163,13 @@ function barFrom(el,key){
   el.style.transition='none';el.style.width=from.w;el.style.left=from.l;void el.offsetWidth;
   el.style.transition='';el.style.width=to.w;el.style.left=to.l;
 }
+
+/* ── Fields the quick-add pop-up filled: a short highlight; what's still missing stays marked until touched ── */
+function flashFields(els){
+  (els||[]).forEach(el=>{if(!el)return;el.classList.remove('qa-filled');void el.offsetWidth;el.classList.add('qa-filled');setTimeout(()=>el.classList.remove('qa-filled'),1900);});
+}
+function needFields(els){
+  (els||[]).forEach(el=>{if(!el)return;el.classList.add('qa-need');
+    const off=()=>{el.classList.remove('qa-need');el.removeEventListener('click',off,true);el.removeEventListener('input',off,true);el.removeEventListener('change',off,true);};
+    ['click','input','change'].forEach(ev=>el.addEventListener(ev,off,true));setTimeout(off,12000);});
+}

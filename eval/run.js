@@ -4,7 +4,8 @@
    URL options (for unattended runs): ?auto=1&set=quick|full&models=0,2|none&emb=0|1&wasm=1&log=1&today=YYYY-MM-DD */
 const EV_Q=new URLSearchParams(location.search);
 const EV_BAR={amount:.99,type:.95,date:.95,account:.92,split:.90,category:.85}; // the pass bar from the plan
-const EV_FIELDS=[['all','Whole entry'],['amount','Amount'],['type','Type'],['category','Category'],['account','Account'],['date','Date'],['split','Split']];
+const EV_FIELDS=[['all','Whole entry'],['amount','Amount'],['type','Type'],['category','Category'],['account','Account'],['date','Date'],['split','Split'],['spread','Spread']];
+const evSpr=p=>p.spreadWant===false||!p.spreadWant&&!p.spread?1:p.spread||null; // months it is spread over (1 = this month only, null = asked)
 const EV_SECS=3; // seconds a sentence on the phone, at most
 let EV={main:null,hold:null,data:null,dev:null,res:null,stop:false,busy:false};
 const EV_SETS={quick:'quick set',full:'full set',hold:'held-out set'};
@@ -42,6 +43,7 @@ function evScore(c,p){
   else if(e.acct)s.account=p.account===e.acct;
   s.date=evDates(e.d||'0').includes(p.date||today());
   if(e.ty==='expense')s.split=e.sp?!!(p.split&&p.split.mode===(e.sp.m==='o'?'owed':'fronted')&&p.split.share!=null&&Math.abs(p.split.share-e.sp.s)<0.5):!p.split;
+  if(e.ty!=='transfer')s.spread=evSpr(p)===(e.spr||1); // every entry: nothing said = this month only
   s.all=Object.values(s).every(Boolean);
   return s;
 }
@@ -53,6 +55,7 @@ function evMiss(c,p,s){
     if(f==='amount'){if(p.amount!=null)wrong=true;}
     else if(f==='category'){if(!(p.category==null&&p.type===e.ty))wrong=true;}
     else if(f==='split'){if(!(e.sp&&p.split&&p.split.share==null))wrong=true;}
+    else if(f==='spread'){if(evSpr(p)!==null)wrong=true;}
     else if(f==='account'&&e.ty==='transfer'&&p.type==='transfer'&&(!p.from||!p.to)){}
     else wrong=true;
   }
@@ -68,6 +71,7 @@ function evWrong(c,p,s){
   if(s.account===false)out.push(e.ty==='transfer'?`from/to ${evAcct(e.from)} → ${evAcct(e.to)} · got ${evAcct(p.from)} → ${evAcct(p.to)}`:`account ${evAcct(e.acct)} → ${evAcct(p.account)}`);
   if(s.date===false)out.push(`date ${evDates(e.d||'0').join(' or ')} → ${p.date||'none'}`);
   if(s.split===false)out.push(`split ${evSplitTxt(e.sp)} → ${evSplitTxt(p.split)}`);
+  if(s.spread===false){const g=evSpr(p);out.push(`spread ${e.spr?e.spr+' months':'none'} → ${g==null?'asks':g>1?g+' months':'none'}`);}
   return out;
 }
 // the model's own answer as an entry (no rules), for "alone"
@@ -103,7 +107,7 @@ function evProg(txt,frac){$('prog').textContent=txt;if(frac!=null)$('pbar').styl
 
 /* ── Running ── */
 const evEngine=(name,kind,extra={})=>({name,kind,mb:0,load:null,warm:null,times:[],json:[0,0],rows:[],err:'',...extra});
-function evRecord(E,c,p,raw){const s=evScore(c,p);E.rows.push({i:c.i,s,miss:evMiss(c,p,s),p:{type:p.type,amount:p.amount,category:p.category,account:p.account,from:p.from,to:p.to,date:p.date,split:p.split?{mode:p.split.mode,share:p.split.share}:null},raw:raw==null?undefined:String(raw).slice(0,400)});}
+function evRecord(E,c,p,raw){const s=evScore(c,p);E.rows.push({i:c.i,s,miss:evMiss(c,p,s),p:{type:p.type,amount:p.amount,category:p.category,account:p.account,from:p.from,to:p.to,date:p.date,split:p.split?{mode:p.split.mode,share:p.split.share}:null,spread:evSpr(p)},raw:raw==null?undefined:String(raw).slice(0,400)});}
 async function evRun(){
   if(EV.busy)return;EV.busy=true;EV.stop=false;
   ['run','copy','dl','free'].forEach(id=>$(id).disabled=true);$('stop').disabled=false;
@@ -264,6 +268,8 @@ async function evFree(){
     if(EV_Q.get('emb')==='0')$('emb').checked=false;
     $('run').onclick=evRun;$('stop').onclick=()=>{EV.stop=true;qlStop();evProg('Stopping after this sentence…');};
     $('copy').onclick=evCopy;$('dl').onclick=evDownload;$('free').onclick=evFree;
+    const qn=EV.main.cases.filter((c,i)=>i%5===0).length;
+    [['quick',qn],['full',EV.main.cases.length],['hold',EV.hold.cases.length]].forEach(([k,n])=>{const el=$('n-'+k);if(el)el.textContent=n;});
     evProg(`${EV.main.cases.length} + ${EV.hold.cases.length} sentences ready.`);
     if(EV_Q.get('auto')==='1')evRun();
   }catch(e){$('dev').innerHTML=`<p class="err">Couldn't start: ${esc(e&&e.message||e)}</p>`;evLog('ERROR '+(e&&e.stack||e));evLog('DONE');}

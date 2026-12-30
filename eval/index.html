@@ -51,9 +51,9 @@ code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-
 
   <div class="card">
     <b>Sentences</b>
-    <label><input type="radio" name="set" value="quick" checked> Quick: 30 sentences, a few of each kind <span class="mut">~5 min a model</span></label>
-    <label><input type="radio" name="set" value="full"> Full: all 150 <span class="mut">~20 min a model</span></label>
-    <label><input type="radio" name="set" value="hold"> Held-out: 84 new sentences the rules were never tuned on <span class="mut">~10 min a model</span></label>
+    <label><input type="radio" name="set" value="quick" checked> Quick: <span id="n-quick">33</span> sentences, a few of each kind <span class="mut">~5 min a model</span></label>
+    <label><input type="radio" name="set" value="full"> Full: all <span id="n-full">164</span> <span class="mut">~20 min a model</span></label>
+    <label><input type="radio" name="set" value="hold"> Held-out: <span id="n-hold">84</span> new sentences the rules were never tuned on <span class="mut">~10 min a model</span></label>
     <b style="display:block;margin-top:10px">Ways of reading</b>
     <label><input type="checkbox" checked disabled> Rules (what the app does today) <span class="mut">0 MB</span></label>
     <label><input type="checkbox" id="emb" checked> Rules + the category model <span class="mut">34 MB</span></label>

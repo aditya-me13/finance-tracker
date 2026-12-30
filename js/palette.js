@@ -81,7 +81,7 @@ function cmdEntryItem(q){
   if(typeof qeParse!=='function'||!q||!qeLooksLikeEntry(q))return[];
   const p=qeParse(q);if(!(p.amount>0))return[];
   const informative=p.category||p.account||p.desc||p.type!=='expense'||p.split;if(!informative)return[];
-  const bits=[fmt(p.amount),p.type==='transfer'?`${qeAcctName(p.from)||'?'} → ${qeAcctName(p.to)||'?'}`:p.category||'',p.type!=='transfer'&&p.account?qeAcctName(p.account):'',p.dateWord||''].filter(Boolean);
+  const bits=[fmt(p.amount),p.type==='transfer'?`${qeAcctName(p.from)||'?'} → ${qeAcctName(p.to)||'?'}`:p.category||'',p.type!=='transfer'&&p.account?qeAcctName(p.account):'',p.dateWord||'',p.type!=='transfer'&&p.spread>1?`over ${p.spread} months`:''].filter(Boolean);
   return[{group:'Add',label:`Add ${p.type} · ${bits.join(' · ')}`,sub:p.desc?`"${p.desc}"${p.missing.length?` · needs ${p.missing.join(', ')}`:''}`:p.missing.length?`needs ${p.missing.join(', ')}`:'Opens Quick add to check, then fills the form',run:()=>qaOpen(q)}];
 }
 let _cmdItems=[],_cmdActive=0;

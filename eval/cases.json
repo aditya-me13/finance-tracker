@@ -1,5 +1,5 @@
 {
- "about": "Quick add test set: sentences as people type or say them, with the right answer. Fields: ty type, amt amount, cat category, acct account, from/to (transfer), d date ('0' today, '-1', 'D/M', 'wd:mon', 'lastwd:fri', 'dom:3'), sp split (m: f you paid / o someone else paid, s: your share). Not in the app shell.",
+ "about": "Quick add test set: sentences as people type or say them, with the right answer. Fields: ty type, amt amount, cat category, acct account, from/to (transfer), d date ('0' today, '-1', 'D/M', 'wd:mon', 'lastwd:fri', 'dom:3'), sp split (m: f you paid / o someone else paid, s: your share), spr months to spread it over (none = this month only). Not in the app shell.",
  "profile": {
   "banks": [
    {
@@ -1603,6 +1603,146 @@
     "ty": "expense",
     "amt": 3400,
     "cat": "Shopping"
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "car insurance 24000 spread over 12 months",
+   "e": {
+    "ty": "expense",
+    "amt": 24000,
+    "spr": 12
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "quarterly maintenance 4500 spread over 3 months from hdfc",
+   "e": {
+    "ty": "expense",
+    "amt": 4500,
+    "acct": "bank:hd",
+    "spr": 3
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "netflix yearly plan 6499 spread across the year",
+   "e": {
+    "ty": "expense",
+    "amt": 6499,
+    "cat": "Entertainment",
+    "spr": 12
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "gym membership 9000 split over 6 months on amex",
+   "e": {
+    "ty": "expense",
+    "amt": 9000,
+    "cat": "Health",
+    "acct": "cc:am",
+    "spr": 6
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "school fees 30000 spread over four months",
+   "e": {
+    "ty": "expense",
+    "amt": 30000,
+    "cat": "Education",
+    "spr": 4
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "annual bonus 120000 spread over 12 months",
+   "e": {
+    "ty": "income",
+    "amt": 120000,
+    "cat": "Salary",
+    "spr": 12
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "yearly subscription 1200 spread",
+   "e": {
+    "ty": "expense",
+    "amt": 1200,
+    "spr": 12
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "insurance 6000 spread it half yearly",
+   "e": {
+    "ty": "expense",
+    "amt": 6000,
+    "spr": 6
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "society maintenance 9000 spread over 2 quarters",
+   "e": {
+    "ty": "expense",
+    "amt": 9000,
+    "spr": 6
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "flight tickets 8000 split with my friend, spread over 2 months",
+   "e": {
+    "ty": "expense",
+    "amt": 8000,
+    "cat": "Travel",
+    "sp": {
+     "m": "f",
+     "s": 4000
+    },
+    "spr": 2
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "spotify 1189 for 12 months",
+   "e": {
+    "ty": "expense",
+    "amt": 1189,
+    "cat": "Entertainment"
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "amc 3600 amortise over a year",
+   "e": {
+    "ty": "expense",
+    "amt": 3600,
+    "spr": 12
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "freelance project 45000 spread over 3 months into icici savings",
+   "e": {
+    "ty": "income",
+    "amt": 45000,
+    "cat": "Freelance",
+    "acct": "bank:ic",
+    "spr": 3
+   }
+  },
+  {
+   "tag": "spread",
+   "t": "rent deposit 50000 over 6 months",
+   "e": {
+    "ty": "expense",
+    "amt": 50000,
+    "cat": "Rent",
+    "spr": 6
    }
   }
  ]

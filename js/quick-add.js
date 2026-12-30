@@ -78,10 +78,12 @@ function qaFill(){
     if(miss.includes('category'))need.push(id('e-chips'));
     if(miss.includes('amount'))need.push(wrap(id('e-amt')));
     if(miss.includes('share'))need.push(wrap(id('e-my-share')));
+    if(p.spread>1)filled.push(id('e-spread'));if(miss.includes('spread')){need.push(id('e-spread'));if(id('e-more'))id('e-more').open=true;}
   }else if(type==='income'){
     filled=[wrap(id('i-amt')),dateBox('i'),document.querySelector('#i-chips .chip.selected'),id('i-actype'),id('i-inst'),id('i-desc')&&id('i-desc').value?wrap(id('i-desc')):null];
     if(miss.includes('category'))need.push(id('i-chips'));
     if(miss.includes('amount'))need.push(wrap(id('i-amt')));
+    if(p.spread>1)filled.push(id('i-spread'));if(miss.includes('spread')){need.push(id('i-spread'));if(id('i-more'))id('i-more').open=true;}
   }else{
     filled=[wrap(id('t-amt')),dateBox('t'),id('t-from'),id('t-to'),id('t-note')&&id('t-note').value?wrap(id('t-note')):null];
     if(miss.includes('amount'))need.push(wrap(id('t-amt')));
@@ -91,7 +93,7 @@ function qaFill(){
   const form=id('form-'+type);if(form)form.scrollIntoView({block:'center',behavior:'smooth'});
   flashFields(filled);needFields(need);
   // what you'd do next: press Add, or fill in what's still missing
-  const first={amount:{expense:'e-amt',income:'i-amt',transfer:'t-amt'}[type],share:'e-my-share',from:'t-from',to:'t-to'}[miss[0]];
+  const first={amount:{expense:'e-amt',income:'i-amt',transfer:'t-amt'}[type],share:'e-my-share',spread:type==='income'?'i-spread':'e-spread',from:'t-from',to:'t-to'}[miss[0]];
   const target=first?id(first):form&&form.querySelector('.ef-submit');
   setTimeout(()=>{if(target)target.focus({preventScroll:true});},qeTouch()?320:60);
   toast(miss.length?`Filled in: still needs ${miss.map(k=>QE_MISSING_TXT[k]).join(' and ')}`:'Filled in: check it and press Add');
@@ -133,6 +135,11 @@ function qeQuestion(p,miss,again){
     const opts=amt?ns.map(n=>({label:`${n===2?'Half':n+' ways'} · ${fmt(qeR2(amt/n))}`,reply:n===2?'half':`${n} ways`})):[];
     const of=amt?` of ${fmt(amt)}`:'';
     return{q:again?`I still need your share${of}: tap one, or say an amount.`:p.split&&p.split.mode==='owed'?`${p.split.payer||'They'} paid: what's your share${of}?`:`How much of the ${amt?fmt(amt):'bill'} is yours?`,opts};
+  }
+  if(k==='spread'){
+    const amt=p.amount||0,opts=QE_SPREAD_OK.map(n=>({label:`${n} months${amt?` · ${fmt(qeR2(amt/n))} a month`:''}`,reply:`${n} months`}));
+    const odd=p.spreadSaid>1&&!QE_SPREAD_OK.includes(p.spreadSaid);
+    return{q:again?'Pick how many months: tap one, or say "6 months".':odd?`The form spreads over 2, 3, 4, 6 or 12 months, not ${p.spreadSaid}: which one?`:`Spread the ${amt?fmt(amt):p.type==='income'?'income':'cost'} over how many months?`,opts};
   }
   const names=[...state.banks.map(b=>b.name),'Cash',...state.cards.map(c=>c.name)].slice(0,6);
   if(k==='from')return{q:again?'Which account did the money leave? Tap one.':'Which account did it come from?',opts:names};
@@ -244,8 +251,12 @@ function qeRender(){
       <span>your share ₹</span><input data-f="share" inputmode="decimal" aria-label="Your share" value="${p.split.share>0?p.split.share:''}" placeholder="?" size="6"/>
       ${p.split.n?`<span class="an-muted">(${p.split.n} ways)</span>`:''}
       <button type="button" class="qe-x" data-f="nosplit" aria-label="Not split" title="Not split">×</button></div>`:'';
+  const spread=p.type!=='transfer'&&p.spreadWant?`<div class="qe-split${warn('spread')}">
+      <span>Spread over</span><select data-f="spread" aria-label="Spread over how many months">${QE_SPREAD_OK.includes(p.spread)?'':'<option value="">pick</option>'}${QE_SPREAD_OK.map(n=>`<option value="${n}"${n===p.spread?' selected':''}>${n} months</option>`).join('')}</select>
+      ${p.spread>1&&p.amount>0?`<span class="an-muted">${fmt(qeR2(p.amount/p.spread))} a month in ${p.type==='income'?'analytics':'budgets'}</span>`:''}
+      <button type="button" class="qe-x" data-f="nospread" aria-label="Don't spread" title="This month only">×</button></div>`:'';
   const others=p.type==='expense'&&p.forOthers?`<div class="qe-split">Paid for others · not counted as your spending <button type="button" class="qe-x" data-f="noothers" aria-label="Not for others">×</button></div>`:'';
-  box.innerHTML=`<div class="qe-chips">${typeSel}${amt}${mid}${date}${desc}</div>${split}${others}
+  box.innerHTML=`<div class="qe-chips">${typeSel}${amt}${mid}${date}${desc}</div>${split}${spread}${others}
     <div class="qe-acts"><span class="qe-need" id="qe-need">${miss.length?`Needs ${miss.map(k=>QE_MISSING_TXT[k]).join(', ')}`:''}</span>
       <button type="button" class="btn-g an-btn-sm" onclick="qeReset();qeEl('qe-input').focus()">Cancel</button>
       <button type="button" class="btn-p an-btn-sm" id="qe-fill" onclick="qaFill()" title="Fill the Expense / Income / Transfer form with this; you press Add there">Fill the form</button></div>`;
@@ -257,7 +268,7 @@ function qeSyncState(){
   const miss=qeMissingNow(p),n=qeEl('qe-need');
   if(n)n.textContent=miss.length?`Needs ${miss.map(k=>QE_MISSING_TXT[k]).join(', ')}`:'';
   document.querySelectorAll('#qe-prev [data-f]').forEach(el=>{const f=el.dataset.f,c=el.closest('.qe-chip,.qe-split');if(!c)return;
-    if(['amount','category','from','to','share'].includes(f))c.classList.toggle('warn',miss.includes(f));});
+    if(['amount','category','from','to','share','spread'].includes(f))c.classList.toggle('warn',miss.includes(f));});
 }
 /* Edits in the preview chips */
 function qeChipChange(el){
@@ -277,6 +288,7 @@ function qeChipChange(el){
   else if(f==='desc')p.desc=v.trim();
   else if(f==='share'){if(p.split){p.split.share=Number(String(v).replace(/[^0-9.]/g,''))||null;p.split.n=null;}}
   else if(f==='splitMode'){if(p.split){p.split.mode=v;qeRender();return;}}
+  else if(f==='spread'){p.spread=Number(v)||null;p.spreadSaid=p.spread;qeRender();return;}
   qeSyncState();
 }
 (function(){
@@ -303,7 +315,7 @@ function qeChipChange(el){
   });
   box.addEventListener('change',e=>{const el=e.target.closest('[data-f]');if(el)qeChipChange(el);});
   box.addEventListener('input',e=>{const el=e.target.closest('input[data-f]');if(el&&el.type!=='date')qeChipChange(el);});
-  box.addEventListener('click',e=>{const x=e.target.closest('.qe-x');if(!x||!_qe)return;if(x.dataset.f==='nosplit')_qe.split=null;else _qe.forOthers=false;qeRender();});
+  box.addEventListener('click',e=>{const x=e.target.closest('.qe-x');if(!x||!_qe)return;if(x.dataset.f==='nosplit')_qe.split=null;else if(x.dataset.f==='nospread'){_qe.spreadWant=false;_qe.spread=null;}else _qe.forOthers=false;qeRender();});
   box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[data-f]')){e.preventDefault();qaFill();}});
   if(chat)chat.addEventListener('click',e=>{const b=e.target.closest('.qe-opt');if(b&&_qeConv&&_qeConv.turns<QE_TURNS_MAX)qeReply(b.dataset.reply,false);});
 })();

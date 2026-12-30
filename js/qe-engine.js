@@ -26,7 +26,7 @@ const QE_NUMW={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,te
    "between three of us" 3 · "4 ways" 4 · "half" / "halfways" / "50-50" 2. 0 = not said. */
 function qeSplitN(low){
   const n=x=>/^\d+$/.test(x)?Number(x):QE_NUMW[x]||0,N='(\\d+|one|two|three|four|five|six|seven|eight|nine|ten)';let m;
-  if(/\b(half|halves|halfway|halfways|half[\s-]half|fifty[\s-]fifty)\b|\b50\s*[-\/]?\s*50\b/.test(low))return 2;
+  if(/\b(half(?![\s-]?(?:a\s+)?year)|halves|halfway|halfways|half[\s-]half|fifty[\s-]fifty)\b|\b50\s*[-\/]?\s*50\b/.test(low))return 2; // "half yearly" isn't a split
   if(m=low.match(new RegExp(`\\b${N}\\s+(ways?|people|persons|of us)\\b`)))return n(m[1]);
   if(m=low.match(new RegExp(`\\b(?:between|among|amongst)\\s+(?:the\\s+|us\\s+)?${N}\\b`)))return n(m[1]);
   if(m=low.match(new RegExp(`\\bwith\\s+${N}\\s+(?:other\\s+)?(friends|people|roommates|flatmates|colleagues|others|guys|of them)\\b`)))return n(m[1])+1;
@@ -34,6 +34,38 @@ function qeSplitN(low){
   if(/\b(?:me|myself)\s+and\s+(?:my|a)\s+(friend|roommate|flatmate|colleague|buddy|brother|sister|cousin|partner|wife|husband|mate|roomie)\b/.test(low))return 2;
   if(/\bwith\s+(?:my|a|one|1|another|the)\s+(friend|roommate|flatmate|colleague|buddy|brother|sister|cousin|partner|wife|husband|girlfriend|boyfriend|mate|roomie)\b/.test(low))return 2;
   return 0;
+}
+/* Spreading the cost (or income) over months, as the form's "Spread … over" does: 2, 3, 4, 6 or 12 months.
+   "spread over 3 months", "split across the year", "amortise over a quarter", "over 6 months", "spread it"
+   next to "quarterly" / "yearly" / "half-yearly", and "don't spread". → {n, a, b}: n months (1 = not spread,
+   0 = spreading was said but not for how long), a..b where it was said; or null. "split" with no months stays
+   a split with people; "for 12 months" alone says how long a plan runs, not to spread it. */
+const QE_SPREAD_OK=[2,3,4,6,12];
+const QE_SPREAD_NUM='(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|do|teen|chaar|char|chhe|che|barah)';
+const QE_SPREAD_PER=`(?:half[\\s-]?(?:a\\s+)?year|${QE_SPREAD_NUM}\\s+(?:months?|mahine|mahina|quarters?|years?)|(?:a\\s+|one\\s+)?(?:year|quarter))`;
+const QE_SPREAD_HI={do:2,teen:3,char:4,chaar:4,chhe:6,che:6,barah:12};
+function qeSpreadMonths(per){ // "3 months" · "three months" · "a year" · "half a year" · "2 quarters" → months
+  const x=per.toLowerCase().trim(),m=x.match(/^(\S+)\s+(months?|mahine|mahina|quarters?|years?)$/);
+  if(/^half/.test(x))return 6;
+  if(!m)return/quarter/.test(x)?3:/year/.test(x)?12:0;
+  const n=/^\d+$/.test(m[1])?Number(m[1]):qeHas(QE_ONES,m[1])?QE_ONES[m[1]]:QE_SPREAD_HI[m[1]]||(m[1]==='a'?1:0);
+  return/quarter/.test(m[2])?n*3:/year/.test(m[2])?n*12:n;
+}
+function qeSpreadFind(low){
+  let m;
+  const not=/\b(?:don['’]?t|do\s+not|no|not|without)\s+(?:spread(?:ing)?|amorti[sz](?:e|ing))\b(?:\s+(?:it|this|the\s+cost))?/.exec(low);
+  if(not)return{n:1,a:not.index,b:not.index+not[0].length};
+  const V='(?:spread|spreading|split|splitting|amorti[sz]e|amorti[sz]ed|amorti[sz]ing|divide|divided)';
+  const verb=new RegExp(`\\b${V}\\s+(?:it\\s+|this\\s+|that\\s+|the\\s+(?:cost|amount|payment)\\s+|cost\\s+)?(?:evenly\\s+|equally\\s+)?(?:over|across|into|in|for|on)\\s+(?:the\\s+)?(?:next\\s+)?(${QE_SPREAD_PER})\\b(?!\\s+ago)`);
+  if((m=verb.exec(low)))return{n:qeSpreadMonths(m[1]),a:m.index,b:m.index+m[0].length};
+  const over=new RegExp(`\\b(?:over|across)\\s+(?:the\\s+)?(?:next\\s+)?(${QE_SPREAD_NUM}\\s+(?:months?|mahine|mahina)|(?:a|one)\\s+year)\\b(?!\\s+ago)`);
+  if((m=over.exec(low)))return{n:qeSpreadMonths(m[1]),a:m.index,b:m.index+m[0].length};
+  const alone=/\b(?:spread|spreading|amorti[sz]e|amorti[sz]ed|amorti[sz]ing)\b(?:\s+(?:it|this|the\s+cost))?(?:\s+(?:evenly|equally))?(?:\s+(?:half[\s-]?yearly|semi[\s-]?annually|quarterly|yearly|annually))?/.exec(low);
+  if(alone){
+    const n=/\bhalf[\s-]?yearly\b|\bsemi[\s-]?annual(?:ly)?\b/.test(low)?6:/\bquarterly\b/.test(low)?3:/\b(?:yearly|annual|annually)\b/.test(low)?12:0;
+    return{n,a:alone.index,b:alone.index+alone[0].length};
+  }
+  return null;
 }
 const QE_SPLITWORDS=/^(split|splitting|shared|sharing|equally|evenly|equal|half|halves|halfway|halfways|ways|way|between|among|amongst|friend|friends|roommate|roommates|flatmate|flatmates|colleague|colleagues|people|persons|others|roomie|mate|50[-\/]50|fifty-fifty)$/;
 const QE_GENERIC=new Set(['salary','savings','saving','account','bank','card','credit','debit','current','wallet','my','the','main','personal','joint']);
@@ -128,13 +160,14 @@ function qeLearned(type){
    null = the form's usual one), from, to, split ({mode: 'fronted' | 'owed', share, n} or null), forOthers, desc,
    missing: [...]} */
 function qeParse(text){
-  const src=String(text||'').trim();
+  const src0=String(text||'').trim(),spr=qeSpreadFind(src0.toLowerCase());
+  const src=spr?`${src0.slice(0,spr.a)} ${src0.slice(spr.b)}`.replace(/\s+/g,' ').trim():src0; // "over 3 months" is read here, not as an amount or a split
   const s=src.replace(/\bgoogle\s+pay\b/gi,'gpay').replace(/\bphone\s*(pe|pay)\b/gi,'phonepe').replace(/\bpay\s+tm\b/gi,'paytm').replace(/\btata\s+(play|sky)\b/gi,'tata$1').replace(/\bswiggy\s+instamart\b/gi,'instamart').replace(/\bamazon\s+fresh\b/gi,'amazonfresh').replace(/\bflipkart\s+minutes\b/gi,'flipkartminutes')
     .replace(/\b(?:[a-z]\s){2,}[a-z]\b/gi,m=>m.replace(/\s+/g,'')) // letters said one by one: "h d f c"
     .replace(/(\d),(?=\d)/g,'$1').replace(/₹\s*/g,'₹ ').replace(/\b(rs\.?|inr)(?=\d)/gi,'$1 ').replace(/(\d)(rs|rupees|₹)\b/gi,'$1 $2');
   const toks=s.split(/\s+/).filter(Boolean).map(o=>{const c=o.replace(/^[("'“‘]+|[)"'”’.,!?;:]+$/g,'');return{o:c,l:c.toLowerCase(),used:false};}).filter(t=>t.o);
   const L=i=>(toks[i]||{}).l||'',use=(i,n=1)=>{for(let k=i;k<i+n&&k<toks.length;k++)toks[k].used=true;};
-  const t=today(),out={text:src,type:'expense',amount:null,date:t,dateWord:'Today',dateFound:false,category:null,catHow:null,account:null,from:null,to:null,split:null,forOthers:false,desc:'',missing:[],suggest:[]};
+  const t=today(),out={text:src0,spread:spr&&QE_SPREAD_OK.includes(spr.n)?spr.n:null,spreadWant:!!spr&&spr.n!==1,spreadSaid:spr?spr.n:null,type:'expense',amount:null,date:t,dateWord:'Today',dateFound:false,category:null,catHow:null,account:null,from:null,to:null,split:null,forOthers:false,desc:'',missing:[],suggest:[]};
 
   // dates first (so "5 dec" or "5th" isn't read as an amount)
   const setDate=(iso,word)=>{out.date=iso;out.dateWord=word;out.dateFound=true;};
@@ -226,7 +259,7 @@ function qeParse(text){
   const cardAt=k=>found.some(f=>f.kind==='cc'&&f.i===k)||['card','cc'].includes(words[k]);
   const isBill=words.some((w,k)=>(w==='bill'||w==='payment'||w==='dues')&&(cardAt(k-1)||['of','for'].includes(words[k+1])&&cardAt(k+2))
     ||w==='towards'&&[1,2,3].some(d=>cardAt(k+d))); // "paid 9000 towards icici credit card" 
-  const withdraw=has(/^(withdrew|withdraw|withdrawn|atm)$/),deposit=has(/^(deposit|deposited)$/);
+  const withdraw=has(/^(withdrew|withdraw|withdrawn|atm)$/),deposit=words.some((w,k)=>/^(deposit|deposited)$/.test(w)&&!/^(rent|security|caution|advance|booking|token|refundable)$/.test(words[k-1]||'')); // "rent deposit" is spending
   const xfer=isBill||withdraw||deposit||has(/^(transfer|transferred|moved|move)$/)||found.some(f=>f.role==='from')&&found.some(f=>f.role==='to');
   const expCats=activeCats('expense').map(c=>c.toLowerCase());
   const incWord=words.some(w=>QE_INCOME.test(w))||words.some((w,k)=>w==='paid'&&['got','was','been','getting','get'].includes(words[k-1])||w==='me'&&words[k-1]==='paid'&&k>=2&&!['i','we'].includes(words[k-2]))||activeCats('income').some(c=>{const cl=c.toLowerCase();return c!=='Settlement'&&!['other','others','misc','miscellaneous','general'].includes(cl)&&!expCats.includes(cl)&&words.includes(cl);});
@@ -266,7 +299,7 @@ function qeParse(text){
     const splitWord=words.findIndex(w=>QE_SPLIT.test(w));
     const share=nums.find(x=>x.role==='share'),nNum=nums.find(x=>x.role==='n'),nSaid=qeSplitN(src.toLowerCase());
     const n=nNum||(nSaid?{value:nSaid}:null);
-    const cue=splitWord>=0||!!share||!!nNum||/\b(half|halves|halfway|halfways|equally|evenly|fifty[\s-]fifty)\b|\b50\s*[-\/]?\s*50\b/.test(src.toLowerCase());
+    const cue=splitWord>=0||!!share||!!nNum||/\b(half(?![\s-]?(?:a\s+)?year)|halves|halfway|halfways|equally|evenly|fifty[\s-]fifty)\b|\b50\s*[-\/]?\s*50\b/.test(src.toLowerCase());
     const PAYERS=['they','he','she','roommate','roommates','flatmate','flatmates','friend','someone','bro'];
     // a word we know (a category, a place or brand, something from your entries) isn't a person: "dinner paid 900"
     const known=w=>QE_FILLER.has(w)||QE_GENERIC.has(w)||activeCats('expense').concat(activeCats('income')).some(c=>qeStem(c.toLowerCase())===qeStem(w))||QE_HINTS.some(h=>h[0].test(w))||!!qeLearned('expense')[qeStem(w)];
@@ -338,6 +371,7 @@ function qeApply(p,save){
     selExpCat=p.category;renderChips('expense');
     if(p.account){const[k,id]=p.account.split(':');document.getElementById('e-actype').value=k==='cash'?'cash':k;fillExpInst();if(k!=='cash')document.getElementById('e-inst').value=id;}
     document.getElementById('e-desc').value=p.desc||'';
+    const esp=document.getElementById('e-spread');if(esp){esp.value=String(QE_SPREAD_OK.includes(p.spread)?p.spread:1);if(esp.value!=='1')document.getElementById('e-more').open=true;}
     if(p.split){
       split.checked=true;toggleSplitPanel();setSplitMode(p.split.mode);
       const sh=document.getElementById('e-my-share');sh.value=p.split.share||'';sh.dataset.touched='1';
@@ -351,6 +385,8 @@ function qeApply(p,save){
     selIncCat=p.category;renderChips('income');
     if(p.account){const[k,id]=p.account.split(':');document.getElementById('i-actype').value=k==='cash'?'cash':k;fillIncInst();if(k!=='cash')document.getElementById('i-inst').value=id;}
     document.getElementById('i-desc').value=p.desc||'';
+    const isp=document.getElementById('i-spread');if(isp){isp.value=String(QE_SPREAD_OK.includes(p.spread)?p.spread:1);if(isp.value!=='1'){const mo=document.getElementById('i-more');if(mo)mo.open=true;}}
+    updateMoreOptsSummary('income');
     if(save)submitIncome();
   }else{
     document.getElementById('t-amt').value=p.amount||'';
@@ -385,13 +421,14 @@ function qeMissingNow(p){
   if(p.type!=='transfer'&&!p.category)m.push('category');
   if(p.type==='transfer'){if(!p.from)m.push('from');if(!p.to||p.to===p.from)m.push('to');}
   if(p.type==='expense'&&p.split&&(!(p.split.share>0)||p.amount&&p.split.share>p.amount))m.push('share');
+  if(p.type!=='transfer'&&p.spreadWant&&!QE_SPREAD_OK.includes(p.spread))m.push('spread');
   return m;
 }
-const QE_MISSING_TXT={amount:'an amount',category:'a category',from:'where the money comes from',to:'where it goes',share:'your share'};
+const QE_MISSING_TXT={amount:'an amount',category:'a category',from:'where the money comes from',to:'where it goes',share:'your share',spread:'how many months to spread it over'};
 function qeSummary(p){
   const T=p.type[0].toUpperCase()+p.type.slice(1);
   const mid=p.type==='transfer'?`${qeAcctName(p.from)||'?'} → ${qeAcctName(p.to)||'?'}`:[p.category||'?',p.split&&p.split.mode==='owed'?`${p.split.payer||'they'} paid`:qeAcctName(p.account)].filter(Boolean).join(' · ');
-  return`${T} ${p.amount>0?fmt(p.amount):'₹?'} · ${mid} · ${p.dateWord||fmtDMY(p.date)}${p.split&&p.split.share?` · your share ${fmt(p.split.share)}`:''}`;
+  return`${T} ${p.amount>0?fmt(p.amount):'₹?'} · ${mid} · ${p.dateWord||fmtDMY(p.date)}${p.split&&p.split.share?` · your share ${fmt(p.split.share)}`:''}${p.type!=='transfer'&&p.spread>1?` · over ${p.spread} months`:''}`;
 }
 
 /* A reply: read together with everything said so far. It fills what was asked and can change anything else it
@@ -399,7 +436,14 @@ function qeSummary(p){
 function qeMerge(p,reply,asked,said){
   const before=JSON.stringify(p),r=qeParse(reply),low=reply.toLowerCase().trim(),need=asked||[],all=String(said||reply).toLowerCase();
   const nums=[...low.matchAll(/(\d+(?:\.\d+)?)/g)].map(m=>Number(m[1]));
-  const was={amount:p.amount,category:p.category,account:p.account,date:p.date,from:p.from,to:p.to,share:p.split&&p.split.share,desc:p.desc};
+  const was={amount:p.amount,category:p.category,account:p.account,date:p.date,from:p.from,to:p.to,share:p.split&&p.split.share,desc:p.desc,spread:p.spreadWant?p.spread:1};
+  // spreading: "6 months" / "a year" / "6" when asked; "spread over 3 months" or "don't spread" at any time
+  if(p.type!=='transfer'){
+    const bare=need[0]==='spread'?low.match(new RegExp(`^(?:over\\s+|for\\s+|across\\s+)?(?:the\\s+)?(${QE_SPREAD_PER}|\\d{1,2})$`)):null;
+    const n=r.spreadSaid!=null?r.spreadSaid:bare?(/^\d+$/.test(bare[1])?Number(bare[1]):qeSpreadMonths(bare[1])):need[0]==='spread'&&/^(no|nope|none|don['’]?t|this month( only)?|not)$/.test(low)?1:null;
+    if(n===1){p.spreadWant=false;p.spread=null;}
+    else if(n!=null){p.spreadWant=true;p.spreadSaid=n;p.spread=QE_SPREAD_OK.includes(n)?n:null;}
+  }
   let named=null;
   if(p.type!=='transfer'){
     const cats=activeCats(p.type).filter(c=>c!=='Settlement');
@@ -440,6 +484,8 @@ function qeMerge(p,reply,asked,said){
   if(p.to!==was.to&&p.to)noted.push(`to ${qeAcctName(p.to)}`);
   if(p.date!==was.date)noted.push(p.dateWord||fmtDMY(p.date));
   if(p.split&&p.split.share&&p.split.share!==was.share)noted.push(`your share ${fmt(p.split.share)}`);
+  const sNow=p.spreadWant?p.spread:1;
+  if(sNow!==was.spread&&sNow!=null)noted.push(sNow>1?`spread over ${sNow} months`:'not spread');
   p._changed=JSON.stringify(p)!==before;
   return noted;
 }

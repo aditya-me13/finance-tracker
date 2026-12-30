@@ -1,0 +1,1609 @@
+{
+ "about": "Quick add test set: sentences as people type or say them, with the right answer. Fields: ty type, amt amount, cat category, acct account, from/to (transfer), d date ('0' today, '-1', 'D/M', 'wd:mon', 'lastwd:fri', 'dom:3'), sp split (m: f you paid / o someone else paid, s: your share). Not in the app shell.",
+ "profile": {
+  "banks": [
+   {
+    "id": "hd",
+    "name": "HDFC Salary",
+    "startBalance": 100000
+   },
+   {
+    "id": "ic",
+    "name": "ICICI Savings",
+    "startBalance": 50000
+   },
+   {
+    "id": "sb",
+    "name": "SBI",
+    "startBalance": 20000
+   }
+  ],
+  "cards": [
+   {
+    "id": "am",
+    "name": "Amex",
+    "limit": 50000
+   },
+   {
+    "id": "icc",
+    "name": "ICICI Coral RuPay",
+    "limit": 80000
+   }
+  ],
+  "cash": {
+   "startBalance": 3000
+  },
+  "investments": {
+   "accounts": [
+    {
+     "id": "z1",
+     "name": "Zerodha",
+     "type": "stocks"
+    }
+   ],
+   "holdings": []
+  },
+  "categories": {
+   "expense": [
+    "Food",
+    "Groceries",
+    "Travel",
+    "Shopping",
+    "Bills",
+    "Rent",
+    "Entertainment",
+    "Health",
+    "Personal care",
+    "Gifts",
+    "Education"
+   ],
+   "income": [
+    "Salary",
+    "Freelance",
+    "Interest",
+    "Refund"
+   ]
+  },
+  "defaultAccounts": {
+   "bank": "hd",
+   "card": "am"
+  }
+ },
+ "cases": [
+  {
+   "tag": "plain",
+   "t": "450 coffee hdfc yesterday",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Food",
+    "acct": "bank:hd",
+    "d": "-1"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "120 auto cash",
+   "e": {
+    "ty": "expense",
+    "amt": 120,
+    "cat": "Travel",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "rent 20000",
+   "e": {
+    "ty": "expense",
+    "amt": 20000,
+    "cat": "Rent"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "zomato 389 on amex",
+   "e": {
+    "ty": "expense",
+    "amt": 389,
+    "cat": "Food",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "uber 260",
+   "e": {
+    "ty": "expense",
+    "amt": 260,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "petrol 1500 sbi",
+   "e": {
+    "ty": "expense",
+    "amt": 1500,
+    "cat": "Travel",
+    "acct": "bank:sb"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "netflix 649",
+   "e": {
+    "ty": "expense",
+    "amt": 649,
+    "cat": "Entertainment"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "electricity bill 1830 hdfc",
+   "e": {
+    "ty": "expense",
+    "amt": 1830,
+    "cat": "Bills",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "amazon order 2499 icici card",
+   "e": {
+    "ty": "expense",
+    "amt": 2499,
+    "cat": "Shopping",
+    "acct": "cc:icc"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "medicines 340 cash",
+   "e": {
+    "ty": "expense",
+    "amt": 340,
+    "cat": "Health",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "haircut 300",
+   "e": {
+    "ty": "expense",
+    "amt": 300,
+    "cat": "Personal care"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "blinkit 612",
+   "e": {
+    "ty": "expense",
+    "amt": 612,
+    "cat": "Groceries"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "movie tickets 700 amex",
+   "e": {
+    "ty": "expense",
+    "amt": 700,
+    "cat": "Entertainment",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "gym membership 2000",
+   "e": {
+    "ty": "expense",
+    "amt": 2000,
+    "cat": "Health"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "books 450",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Education"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "jio recharge 299",
+   "e": {
+    "ty": "expense",
+    "amt": 299,
+    "cat": "Bills"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "birthday gift for mom 1500",
+   "e": {
+    "ty": "expense",
+    "amt": 1500,
+    "cat": "Gifts"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "lunch 180",
+   "e": {
+    "ty": "expense",
+    "amt": 180,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "chai 20 cash",
+   "e": {
+    "ty": "expense",
+    "amt": 20,
+    "cat": "Food",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "plain",
+   "t": "metro card recharge 500",
+   "e": {
+    "ty": "expense",
+    "amt": 500,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "I ordered swiggy yesterday for 439 split with my friend I paid via ICICI rupe credit card",
+   "e": {
+    "ty": "expense",
+    "amt": 439,
+    "cat": "Food",
+    "acct": "cc:icc",
+    "d": "-1",
+    "sp": {
+     "m": "f",
+     "s": 219.5
+    }
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "spent 250 on uber to office today using hdfc",
+   "e": {
+    "ty": "expense",
+    "amt": 250,
+    "cat": "Travel",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "paid 1200 for electricity bill from sbi account",
+   "e": {
+    "ty": "expense",
+    "amt": 1200,
+    "cat": "Bills",
+    "acct": "bank:sb"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "bought groceries worth 850 from blinkit on amex",
+   "e": {
+    "ty": "expense",
+    "amt": 850,
+    "cat": "Groceries",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "I spent four hundred and fifty on lunch",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "paid 300 for petrol day before yesterday",
+   "e": {
+    "ty": "expense",
+    "amt": 300,
+    "cat": "Travel",
+    "d": "-2"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "coffee 180 yesterday on my credit card",
+   "e": {
+    "ty": "expense",
+    "amt": 180,
+    "cat": "Food",
+    "acct": "cc:am",
+    "d": "-1"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "auto rickshaw 60 cash",
+   "e": {
+    "ty": "expense",
+    "amt": 60,
+    "cat": "Travel",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "took an ola to the airport for 780",
+   "e": {
+    "ty": "expense",
+    "amt": 780,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "had breakfast for 150 at the canteen",
+   "e": {
+    "ty": "expense",
+    "amt": 150,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "just paid 999 for a new shirt using icici credit card",
+   "e": {
+    "ty": "expense",
+    "amt": 999,
+    "cat": "Shopping",
+    "acct": "cc:icc"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "dinner at a restaurant cost me 2200 on amex",
+   "e": {
+    "ty": "expense",
+    "amt": 2200,
+    "cat": "Food",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "recharged my phone for 239",
+   "e": {
+    "ty": "expense",
+    "amt": 239,
+    "cat": "Bills"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "got a haircut for 250 in cash",
+   "e": {
+    "ty": "expense",
+    "amt": 250,
+    "cat": "Personal care",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "bought medicines worth 560 from apollo",
+   "e": {
+    "ty": "expense",
+    "amt": 560,
+    "cat": "Health"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "paid my rent of 18000 from hdfc",
+   "e": {
+    "ty": "expense",
+    "amt": 18000,
+    "cat": "Rent",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "spent 75 on samosa and chai",
+   "e": {
+    "ty": "expense",
+    "amt": 75,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "booked train tickets to pune for 1340",
+   "e": {
+    "ty": "expense",
+    "amt": 1340,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "my wifi bill was 799 this month",
+   "e": {
+    "ty": "expense",
+    "amt": 799,
+    "cat": "Bills"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "i bought vegetables for 220",
+   "e": {
+    "ty": "expense",
+    "amt": 220,
+    "cat": "Groceries"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "today I spent 3000 on shoes",
+   "e": {
+    "ty": "expense",
+    "amt": 3000,
+    "cat": "Shopping"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "yesterday i paid 120 for parking",
+   "e": {
+    "ty": "expense",
+    "amt": 120,
+    "cat": "Travel",
+    "d": "-1"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "spotify premium 119 charged on amex",
+   "e": {
+    "ty": "expense",
+    "amt": 119,
+    "cat": "Entertainment",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "doctor consultation fees 800 paid in cash",
+   "e": {
+    "ty": "expense",
+    "amt": 800,
+    "cat": "Health",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "bought a gift for my friend for 1200",
+   "e": {
+    "ty": "expense",
+    "amt": 1200,
+    "cat": "Gifts"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "grocery shopping at dmart 1650 on icici card",
+   "e": {
+    "ty": "expense",
+    "amt": 1650,
+    "cat": "Groceries",
+    "acct": "cc:icc"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "cab to the station 340 paid via upi",
+   "e": {
+    "ty": "expense",
+    "amt": 340,
+    "cat": "Travel",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "pizza for 560 on 5 dec",
+   "e": {
+    "ty": "expense",
+    "amt": 560,
+    "cat": "Food",
+    "d": "5/12"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "spent 1100 at pvr last friday",
+   "e": {
+    "ty": "expense",
+    "amt": 1100,
+    "cat": "Entertainment",
+    "d": "lastwd:fri"
+   }
+  },
+  {
+   "tag": "natural",
+   "t": "lunch with team 640 on monday",
+   "e": {
+    "ty": "expense",
+    "amt": 640,
+    "cat": "Food",
+    "d": "wd:mon"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "four fifty coffee",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "450 rupees for coffee at starbucks",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "rs 120 auto",
+   "e": {
+    "ty": "expense",
+    "amt": 120,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "120 rs auto",
+   "e": {
+    "ty": "expense",
+    "amt": 120,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "1,200 for groceries",
+   "e": {
+    "ty": "expense",
+    "amt": 1200,
+    "cat": "Groceries"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "1.5k for dinner",
+   "e": {
+    "ty": "expense",
+    "amt": 1500,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "spent two thousand five hundred on shopping",
+   "e": {
+    "ty": "expense",
+    "amt": 2500,
+    "cat": "Shopping"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "uber for two hundred and forty rupees",
+   "e": {
+    "ty": "expense",
+    "amt": 240,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "paid via google pay 340 for snacks",
+   "e": {
+    "ty": "expense",
+    "amt": 340,
+    "cat": "Food",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "phone pay 200 for chai",
+   "e": {
+    "ty": "expense",
+    "amt": 200,
+    "cat": "Food",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "paid with h d f c 500 for fuel",
+   "e": {
+    "ty": "expense",
+    "amt": 500,
+    "cat": "Travel",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "amex card 899 for netflix and spotify",
+   "e": {
+    "ty": "expense",
+    "amt": 899,
+    "cat": "Entertainment",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "icici rupay card 450 dinner",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Food",
+    "acct": "cc:icc"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "sbi debit card 750 groceries",
+   "e": {
+    "ty": "expense",
+    "amt": 750,
+    "cat": "Groceries",
+    "acct": "bank:sb"
+   }
+  },
+  {
+   "tag": "voice",
+   "t": "cash 40 tea",
+   "e": {
+    "ty": "expense",
+    "amt": 40,
+    "cat": "Food",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "split",
+   "t": "dinner 3000 split 3 ways",
+   "e": {
+    "ty": "expense",
+    "amt": 3000,
+    "cat": "Food",
+    "sp": {
+     "m": "f",
+     "s": 1000
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "movie with my friend 600 split half",
+   "e": {
+    "ty": "expense",
+    "amt": 600,
+    "cat": "Entertainment",
+    "sp": {
+     "m": "f",
+     "s": 300
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "pizza 800 50-50 with rahul",
+   "e": {
+    "ty": "expense",
+    "amt": 800,
+    "cat": "Food",
+    "sp": {
+     "m": "f",
+     "s": 400
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "had dinner with 3 friends for 2400 I paid with icici card split equally",
+   "e": {
+    "ty": "expense",
+    "amt": 2400,
+    "cat": "Food",
+    "acct": "cc:icc",
+    "sp": {
+     "m": "f",
+     "s": 600
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "cab 900 split between three of us",
+   "e": {
+    "ty": "expense",
+    "amt": 900,
+    "cat": "Travel",
+    "sp": {
+     "m": "f",
+     "s": 300
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "groceries 1200 split with roommates my share 400",
+   "e": {
+    "ty": "expense",
+    "amt": 1200,
+    "cat": "Groceries",
+    "sp": {
+     "m": "f",
+     "s": 400
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "paid 1500 for movie tickets for me and two friends split equally",
+   "e": {
+    "ty": "expense",
+    "amt": 1500,
+    "cat": "Entertainment",
+    "sp": {
+     "m": "f",
+     "s": 500
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "uber 450 half with priya",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Travel",
+    "sp": {
+     "m": "f",
+     "s": 225
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "lunch 900 split four ways amex",
+   "e": {
+    "ty": "expense",
+    "amt": 900,
+    "cat": "Food",
+    "acct": "cc:am",
+    "sp": {
+     "m": "f",
+     "s": 225
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "airbnb 12000 split between 4 people",
+   "e": {
+    "ty": "expense",
+    "amt": 12000,
+    "cat": "Travel",
+    "sp": {
+     "m": "f",
+     "s": 3000
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "I paid 2000 for dinner, my share is 500",
+   "e": {
+    "ty": "expense",
+    "amt": 2000,
+    "cat": "Food",
+    "sp": {
+     "m": "f",
+     "s": 500
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "electricity 2400 split with flatmates, my part is 800",
+   "e": {
+    "ty": "expense",
+    "amt": 2400,
+    "cat": "Bills",
+    "sp": {
+     "m": "f",
+     "s": 800
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "zomato 640 split with my roommate",
+   "e": {
+    "ty": "expense",
+    "amt": 640,
+    "cat": "Food",
+    "sp": {
+     "m": "f",
+     "s": 320
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "trip petrol 3000 split 5 ways",
+   "e": {
+    "ty": "expense",
+    "amt": 3000,
+    "cat": "Travel",
+    "sp": {
+     "m": "f",
+     "s": 600
+    }
+   }
+  },
+  {
+   "tag": "split",
+   "t": "snacks 300 shared with my friend",
+   "e": {
+    "ty": "expense",
+    "amt": 300,
+    "cat": "Food",
+    "sp": {
+     "m": "f",
+     "s": 150
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "rahul paid 900 groceries my share 300",
+   "e": {
+    "ty": "expense",
+    "amt": 900,
+    "cat": "Groceries",
+    "sp": {
+     "m": "o",
+     "s": 300
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "my roommate paid 1500 for groceries, my share is 500",
+   "e": {
+    "ty": "expense",
+    "amt": 1500,
+    "cat": "Groceries",
+    "sp": {
+     "m": "o",
+     "s": 500
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "rahul paid for movie tickets 900 split between three of us",
+   "e": {
+    "ty": "expense",
+    "amt": 900,
+    "cat": "Entertainment",
+    "sp": {
+     "m": "o",
+     "s": 300
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "paid by rahul 600 dinner my share 200",
+   "e": {
+    "ty": "expense",
+    "amt": 600,
+    "cat": "Food",
+    "sp": {
+     "m": "o",
+     "s": 200
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "priya paid 1200 for the cab, split half",
+   "e": {
+    "ty": "expense",
+    "amt": 1200,
+    "cat": "Travel",
+    "sp": {
+     "m": "o",
+     "s": 600
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "my friend paid 800 for lunch, I owe 400",
+   "e": {
+    "ty": "expense",
+    "amt": 800,
+    "cat": "Food",
+    "sp": {
+     "m": "o",
+     "s": 400
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "flatmate paid the wifi bill 999, my share 333",
+   "e": {
+    "ty": "expense",
+    "amt": 999,
+    "cat": "Bills",
+    "sp": {
+     "m": "o",
+     "s": 333
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "amit paid 3000 for dinner split 4 ways",
+   "e": {
+    "ty": "expense",
+    "amt": 3000,
+    "cat": "Food",
+    "sp": {
+     "m": "o",
+     "s": 750
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "roommate paid rent 30000 my share 15000",
+   "e": {
+    "ty": "expense",
+    "amt": 30000,
+    "cat": "Rent",
+    "sp": {
+     "m": "o",
+     "s": 15000
+    }
+   }
+  },
+  {
+   "tag": "owed",
+   "t": "neha paid 640 for pizza we split it equally",
+   "e": {
+    "ty": "expense",
+    "amt": 640,
+    "cat": "Food",
+    "sp": {
+     "m": "o",
+     "s": 320
+    }
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "moved 5k from hdfc to sbi",
+   "e": {
+    "ty": "transfer",
+    "amt": 5000,
+    "from": "bank:hd",
+    "to": "bank:sb"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "transferred 10000 from hdfc to sbi for rent",
+   "e": {
+    "ty": "transfer",
+    "amt": 10000,
+    "from": "bank:hd",
+    "to": "bank:sb"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "withdrew 5000 from atm",
+   "e": {
+    "ty": "transfer",
+    "amt": 5000,
+    "from": "bank:hd",
+    "to": "cash"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "took out 2000 cash from sbi atm",
+   "e": {
+    "ty": "transfer",
+    "amt": 2000,
+    "from": "bank:sb",
+    "to": "cash"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "deposited 3000 cash to sbi",
+   "e": {
+    "ty": "transfer",
+    "amt": 3000,
+    "from": "cash",
+    "to": "bank:sb"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "sent 15000 to my icici account from hdfc",
+   "e": {
+    "ty": "transfer",
+    "amt": 15000,
+    "from": "bank:hd",
+    "to": "bank:ic"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "moved 20000 to zerodha",
+   "e": {
+    "ty": "transfer",
+    "amt": 20000,
+    "from": "bank:hd",
+    "to": "inv:z1"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "transfer 5000 hdfc to icici savings",
+   "e": {
+    "ty": "transfer",
+    "amt": 5000,
+    "from": "bank:hd",
+    "to": "bank:ic"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "put 10k from my salary account into savings",
+   "e": {
+    "ty": "transfer",
+    "amt": 10000,
+    "from": "bank:hd",
+    "to": "bank:ic"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "moved 2000 from cash to hdfc",
+   "e": {
+    "ty": "transfer",
+    "amt": 2000,
+    "from": "cash",
+    "to": "bank:hd"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "atm withdrawal 3000 icici",
+   "e": {
+    "ty": "transfer",
+    "amt": 3000,
+    "from": "bank:ic",
+    "to": "cash"
+   }
+  },
+  {
+   "tag": "transfer",
+   "t": "move 7500 to sbi",
+   "e": {
+    "ty": "transfer",
+    "amt": 7500,
+    "from": "bank:hd",
+    "to": "bank:sb"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "paid amex bill 12000",
+   "e": {
+    "ty": "transfer",
+    "amt": 12000,
+    "from": "bank:hd",
+    "to": "cc:am"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "paid the amex credit card bill of 15,000 from hdfc",
+   "e": {
+    "ty": "transfer",
+    "amt": 15000,
+    "from": "bank:hd",
+    "to": "cc:am"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "cleared my icici card bill 8450 from icici savings",
+   "e": {
+    "ty": "transfer",
+    "amt": 8450,
+    "from": "bank:ic",
+    "to": "cc:icc"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "credit card bill 5600 paid",
+   "e": {
+    "ty": "transfer",
+    "amt": 5600,
+    "from": "bank:hd",
+    "to": "cc:am"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "amex payment 3000 from sbi",
+   "e": {
+    "ty": "transfer",
+    "amt": 3000,
+    "from": "bank:sb",
+    "to": "cc:am"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "paid 9000 towards icici credit card",
+   "e": {
+    "ty": "transfer",
+    "amt": 9000,
+    "from": "bank:hd",
+    "to": "cc:icc"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "icici card dues 4000 paid from hdfc",
+   "e": {
+    "ty": "transfer",
+    "amt": 4000,
+    "from": "bank:hd",
+    "to": "cc:icc"
+   }
+  },
+  {
+   "tag": "cardbill",
+   "t": "settled amex card bill of 2,345",
+   "e": {
+    "ty": "transfer",
+    "amt": 2345,
+    "from": "bank:hd",
+    "to": "cc:am"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "got salary 1,00,000",
+   "e": {
+    "ty": "income",
+    "amt": 100000,
+    "cat": "Salary"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "got my salary of 85000 in hdfc",
+   "e": {
+    "ty": "income",
+    "amt": 85000,
+    "cat": "Salary",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "salary credited 92000",
+   "e": {
+    "ty": "income",
+    "amt": 92000,
+    "cat": "Salary"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "interest credited 230 sbi",
+   "e": {
+    "ty": "income",
+    "amt": 230,
+    "cat": "Interest",
+    "acct": "bank:sb"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "received 15000 from a freelance client",
+   "e": {
+    "ty": "income",
+    "amt": 15000,
+    "cat": "Freelance"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "freelance payment 8000 into icici savings",
+   "e": {
+    "ty": "income",
+    "amt": 8000,
+    "cat": "Freelance",
+    "acct": "bank:ic"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "refund of 499 from amazon to my amex",
+   "e": {
+    "ty": "income",
+    "amt": 499,
+    "cat": "Refund",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "got 1200 cashback on amex",
+   "e": {
+    "ty": "income",
+    "amt": 1200,
+    "cat": "Refund",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "1.5 lakh freelance",
+   "e": {
+    "ty": "income",
+    "amt": 150000,
+    "cat": "Freelance"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "received 2500 interest on fd",
+   "e": {
+    "ty": "income",
+    "amt": 2500,
+    "cat": "Interest"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "bonus of 20000 credited to hdfc",
+   "e": {
+    "ty": "income",
+    "amt": 20000,
+    "cat": "Salary",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "income",
+   "t": "my client paid 12000 for the website",
+   "e": {
+    "ty": "income",
+    "amt": 12000,
+    "cat": "Freelance"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "lunch 200 kal",
+   "e": {
+    "ty": "expense",
+    "amt": 200,
+    "cat": "Food",
+    "d": "-1"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "movie 300 last friday",
+   "e": {
+    "ty": "expense",
+    "amt": 300,
+    "cat": "Entertainment",
+    "d": "lastwd:fri"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "netflix 649 on 28/12",
+   "e": {
+    "ty": "expense",
+    "amt": 649,
+    "cat": "Entertainment",
+    "d": "28/12"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "uber 250 on 5 dec",
+   "e": {
+    "ty": "expense",
+    "amt": 250,
+    "cat": "Travel",
+    "d": "5/12"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "groceries 900 on the 3rd",
+   "e": {
+    "ty": "expense",
+    "amt": 900,
+    "cat": "Groceries",
+    "d": "dom:3"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "dinner 1200 day before yesterday",
+   "e": {
+    "ty": "expense",
+    "amt": 1200,
+    "cat": "Food",
+    "d": "-2"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "auto 80 aaj",
+   "e": {
+    "ty": "expense",
+    "amt": 80,
+    "cat": "Travel",
+    "d": "0"
+   }
+  },
+  {
+   "tag": "date",
+   "t": "medicine 450 on monday",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Health",
+    "d": "wd:mon"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "sabzi 120 cash",
+   "e": {
+    "ty": "expense",
+    "amt": 120,
+    "cat": "Groceries",
+    "acct": "cash"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "doodh 60",
+   "e": {
+    "ty": "expense",
+    "amt": 60,
+    "cat": "Groceries"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "chai samosa 50",
+   "e": {
+    "ty": "expense",
+    "amt": 50,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "kal 200 ka petrol dalwaya",
+   "e": {
+    "ty": "expense",
+    "amt": 200,
+    "cat": "Travel",
+    "d": "-1"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "aaj 500 ka khana",
+   "e": {
+    "ty": "expense",
+    "amt": 500,
+    "cat": "Food",
+    "d": "0"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "ola auto 90 kal",
+   "e": {
+    "ty": "expense",
+    "amt": 90,
+    "cat": "Travel",
+    "d": "-1"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "do sau ka recharge",
+   "e": {
+    "ty": "expense",
+    "amt": 200,
+    "cat": "Bills"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "paanch sau groceries",
+   "e": {
+    "ty": "expense",
+    "amt": 500,
+    "cat": "Groceries"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "rent ke 15000 bhej diye hdfc se",
+   "e": {
+    "ty": "expense",
+    "amt": 15000,
+    "cat": "Rent",
+    "acct": "bank:hd"
+   }
+  },
+  {
+   "tag": "hinglish",
+   "t": "pani puri 40",
+   "e": {
+    "ty": "expense",
+    "amt": 40,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "kfc 450",
+   "e": {
+    "ty": "expense",
+    "amt": 450,
+    "cat": "Food"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "dominos 699 amex",
+   "e": {
+    "ty": "expense",
+    "amt": 699,
+    "cat": "Food",
+    "acct": "cc:am"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "myntra 1299",
+   "e": {
+    "ty": "expense",
+    "amt": 1299,
+    "cat": "Shopping"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "zara 2999 icici card",
+   "e": {
+    "ty": "expense",
+    "amt": 2999,
+    "cat": "Shopping",
+    "acct": "cc:icc"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "bookmyshow 800",
+   "e": {
+    "ty": "expense",
+    "amt": 800,
+    "cat": "Entertainment"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "tata play 350",
+   "e": {
+    "ty": "expense",
+    "amt": 350,
+    "cat": "Bills"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "dolo 30",
+   "e": {
+    "ty": "expense",
+    "amt": 30,
+    "cat": "Health"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "irctc 1450",
+   "e": {
+    "ty": "expense",
+    "amt": 1450,
+    "cat": "Travel"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "udemy course 499",
+   "e": {
+    "ty": "expense",
+    "amt": 499,
+    "cat": "Education"
+   }
+  },
+  {
+   "tag": "brands",
+   "t": "ikea 3400",
+   "e": {
+    "ty": "expense",
+    "amt": 3400,
+    "cat": "Shopping"
+   }
+  }
+ ]
+}
